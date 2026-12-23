@@ -184,17 +184,6 @@ Errors come back as `{"detail": {"message", "problems": [...]}}`. Guardrails: lo
 are allowlisted (no surprise downloads), API keys arrive per request in `X-Embedder-Key`
 and are never stored, and request sizes are capped.
 
----|---|
-| `GET  /api/health` | used by the UI to detect a cold start |
-| `GET  /api/models` | available embedders (local list, plus API if a key is provided) |
-| `POST /api/train` | project → trained artifact (centroids/logreg weights per block) + train stats |
-| `POST /api/predict` | trained artifact + text → path trace |
-| `POST /api/evaluate` | project + artifact + test set → all metrics above |
-| `POST /api/sweep` | node id + threshold range → sweep curve |
-| `POST /api/export` | → `.semclf` file download |
-
-Embeddings are cached server-side, so retraining after a threshold change is instant.
-
 ---
 
 ## 6. Frontend pages (React + Vite + TS)
@@ -235,7 +224,7 @@ if r.escalated:
 | **1. Core library** ✅ | embedders, 3 methods, block, tree, evaluate, save/load | unit tests pass; a CLI script trains and evaluates the starter data and prints metrics |
 | **2. Dataset** ✅ | synthetic support-bot dataset (~30–50 per leaf, separate test set incl. hard/ambiguous cases) | loads in core; baseline metrics recorded in README |
 | **3. API** ✅ | FastAPI routes + embedding cache + static serving | all endpoints covered by tests with httpx |
-| **4. UI: core loop** | Tree, Examples, Playground with path flow | can build the tree, train, and test live in the browser |
+| **4. UI: core loop** ✅ | Tree, Examples, Playground with path flow | can build the tree, train, and test live in the browser |
 | **5. UI: evals** | Evals page, sweep charts, misclassified → fix loop, Runs | full eval story works end to end |
 | **6. Containerize** | multi-stage Dockerfile (done early), docker-compose, GitHub Action that builds the image + runs tests | `docker compose up --build` serves the full app at localhost:8000 |
 | **7. Polish** | README with architecture diagram, results table, demo GIF, "what I learned" write-up | ready to link on resume |

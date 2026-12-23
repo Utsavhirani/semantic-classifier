@@ -1,9 +1,100 @@
+@import 'tailwindcss';
+@import '@xyflow/react/dist/base.css';
+@import '@fontsource/barlow/400.css';
+@import '@fontsource/barlow/500.css';
+@import '@fontsource/barlow/600.css';
+@import '@fontsource/barlow-condensed/600.css';
+
+/* Wayfinding: a route map on pale concrete. Green is a taken route, red leaves the line. */
+@theme {
+  --font-sans: 'Barlow', sans-serif;
+  --font-sign: 'Barlow Condensed', sans-serif;
+  --color-ground: #e6ecee;
+  --color-sheet: #ffffff;
+  --color-ink: #12303d;
+  --color-quiet: #506873;
+  --color-line: #b4c4ca;
+  --color-route: #00745a;
+  --color-exit: #bf2440;
+  --color-sign: #ffcb2e;
+}
+
 :root {
-  font-family: system-ui, sans-serif;
-  color-scheme: light dark;
+  color-scheme: light;
 }
 
 body {
   margin: 0;
-  padding: 2rem;
+  background: var(--color-ground);
+  color: var(--color-ink);
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+button:not(:disabled),
+select,
+summary {
+  cursor: pointer;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-9 items-center justify-center rounded bg-white px-3 font-medium ring-1 ring-line ring-inset hover:ring-ink disabled:opacity-50 disabled:hover:ring-line;
+  }
+  .btn-main {
+    @apply bg-ink text-white ring-ink hover:bg-ink/85;
+  }
+  .btn-quiet {
+    @apply bg-transparent px-1.5 text-quiet underline decoration-line underline-offset-4 ring-0 hover:text-ink hover:decoration-ink;
+  }
+  .field {
+    @apply min-h-9 w-full rounded border border-quiet/60 bg-white px-2.5 py-1;
+  }
+  .sheet {
+    @apply rounded-lg bg-sheet p-5;
+  }
+  .sign {
+    @apply font-sign text-2xl leading-tight font-semibold;
+  }
+}
+
+input[type='range'] {
+  accent-color: var(--color-ink);
+}
+
+/* The route draws itself along the line, one block after another. */
+.route-line {
+  stroke-dasharray: 1;
+  animation: draw 0.28s ease-out both;
+}
+
+.arrive {
+  animation: arrive 0.2s ease-out both;
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-line,
+  .arrive {
+    animation: none;
+  }
 }

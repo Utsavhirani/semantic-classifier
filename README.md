@@ -31,6 +31,20 @@ npm --prefix web run dev                                # http://localhost:5173
 
 The Vite dev server forwards `/api` to `localhost:8010` (set `SEMCLF_API_URL` to change it).
 
+## The workbench
+
+| Page | What you do there |
+|---|---|
+| Tree | add, rename, split, merge and remove labels; set each block's method and threshold, or ask for a suggested one |
+| Messages | manage training and test messages; paste them, or import CSV, JSONL or text |
+| Playground | send a message and watch its route, with scores, thresholds and the closest training messages |
+| Project | name, embedding model, download/open the project file, load the sample |
+
+The project lives in the browser (IndexedDB), so download a copy to back it up. Every
+change can be undone. Moving a threshold re-runs the current message without retraining.
+Imports skip messages that are already in the other set, so test messages don't leak
+into training.
+
 ## Core library (`semclf`)
 
 ```python
@@ -148,7 +162,7 @@ messages (35 per leaf, 13 leaves) and a separately written test set of 185 messa
 .venv/Scripts/pytest                                    # fast suite (hashing embedder)
 RUN_SLOW=1 .venv/Scripts/pytest -k fastembed            # also test the real embedding model
 .venv/Scripts/ruff check . && .venv/Scripts/ruff format --check .
-npm --prefix web run lint && npm --prefix web run build
+npm --prefix web test && npm --prefix web run lint && npm --prefix web run build
 ```
 
 ## Docker (production-like run)

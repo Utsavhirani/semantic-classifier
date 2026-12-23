@@ -6,22 +6,24 @@ import { blockIds, canReuse, reuseSettings, type Run } from '../lib/runs'
 import { findNode, prettyPath, ROOT_ID } from '../lib/tree'
 import { useStore } from '../store/project'
 import { useRuns } from '../store/runs'
+import { useToast } from '../store/toast'
 
 const MAX = 4
 const when = (at: number) =>
   new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 export function RunsPage() {
-  const { runs, loaded, saveFailed, rename, remove } = useRuns()
+  const { runs, loaded, saveFailed, rename, remove, restore } = useRuns()
+  const show = useToast((s) => s.show)
   const [picked, setPicked] = useState<string[] | null>(null)
   if (!loaded) return <p className="text-quiet">Loading saved runs…</p>
   if (!runs.length)
     return (
       <div className="sheet max-w-xl">
-        <h2 className="sign">No saved runs yet</h2>
+        <h2 className="title">No saved runs yet</h2>
         <p className="mt-1">
           Save a run on the{' '}
-          <Link className="underline underline-offset-4" to="/evals">
+          <Link className="link" to="/evals">
             Evals page
           </Link>
           , change something, and save another. They’ll appear side by side here.
@@ -35,13 +37,14 @@ export function RunsPage() {
     setPicked(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id])
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
+      <h1 className="sr-only">Runs</h1>
       {saveFailed && (
         <ProblemNote problem={{ message: 'This browser couldn’t save your runs.', problems: [] }} />
       )}
       {chosen.length > 0 && <Comparison runs={chosen} />}
       <section className="sheet">
-        <h2 className="sign">Saved runs</h2>
+        <h2 className="title">Saved runs</h2>
         <p className="text-quiet">Tick up to {MAX} to compare.</p>
         <ul className="mt-2 divide-y divide-line">
           {runs.map((r) => (
@@ -68,8 +71,11 @@ export function RunsPage() {
                 className="btn btn-quiet"
                 aria-label={`Delete run ${r.name}`}
                 onClick={() => {
-                  if (window.confirm(`Delete the run “${r.name}”? This can’t be undone.`))
-                    remove(r.id)
+                  remove(r.id)
+                  show(`Deleted ${r.name || 'run'}`, () => {
+                    restore(r)
+                    useToast.getState().dismiss()
+                  })
                 }}
               >
                 Delete
@@ -182,9 +188,15 @@ function Comparison({ runs }: { runs: Run[] }) {
               const differs = rows !== RESULTS && row.text(r) !== row.text(base)
               return (
                 <td key={r.id} className="py-1.5 pr-4 tabular-nums">
-                  <span className={differs ? 'bg-sign px-1 font-medium' : ''}>{row.text(r)}</span>
+                  <span
+                    className={
+                      differs ? 'rounded bg-soft px-1.5 py-0.5 font-semibold text-accent' : ''
+                    }
+                  >
+                    {row.text(r)}
+                  </span>
                   {d && (
-                    <span className={`block text-sm ${d.good ? 'text-route' : 'text-exit'}`}>
+                    <span className={`block text-sm ${d.good ? 'text-accuracy' : 'text-danger'}`}>
                       {d.text}, {d.good ? 'better' : 'worse'}
                     </span>
                   )}
@@ -199,9 +211,9 @@ function Comparison({ runs }: { runs: Run[] }) {
 
   return (
     <section className="sheet">
-      <h2 className="sign">{runs.length > 1 ? 'Side by side' : 'One run'}</h2>
+      <h2 className="title">{runs.length > 1 ? 'Side by side' : 'One run'}</h2>
       {!comparable && (
-        <p role="note" className="mt-2 border-l-4 border-sign pl-3">
+        <p role="note" className="mt-2 border-l-4 border-accent pl-3">
           These runs used different test messages, so their results can’t be compared directly. No
           differences are shown.
         </p>

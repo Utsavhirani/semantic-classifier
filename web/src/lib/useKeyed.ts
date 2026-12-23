@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { toProblem, type Problem } from '../store/project'
 
 /**
@@ -6,6 +6,7 @@ import { toProblem, type Problem } from '../store/project'
  * the next loads (`stale`), and answers that arrive late are dropped.
  */
 export function useKeyed<T>(key: string, load: (signal: AbortSignal) => Promise<T>) {
+  const [attempt, setAttempt] = useState(0)
   const [state, setState] = useState<{ key: string; data: T | null; error: Problem | null }>({
     key: '',
     data: null,
@@ -29,6 +30,10 @@ export function useKeyed<T>(key: string, load: (signal: AbortSignal) => Promise<
       clearTimeout(timer)
       abort.abort()
     }
-  }, [key])
-  return { data: state.data, error: state.error, stale: state.key !== key }
+  }, [key, attempt])
+  const retry = useCallback(() => {
+    setState((s) => ({ ...s, key: '', error: null }))
+    setAttempt((n) => n + 1)
+  }, [])
+  return { data: state.data, error: state.error, stale: state.key !== key, retry }
 }

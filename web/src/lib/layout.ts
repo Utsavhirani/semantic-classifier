@@ -3,7 +3,8 @@
 import type { Path, Project } from '../api/types'
 import { findNode } from './tree'
 
-export const COL = 232
+export const COL = 230
+export const STOP_WIDTH = 190
 export const ROW = 50
 
 export interface Placed {

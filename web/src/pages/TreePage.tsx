@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import type { Path } from '../api/types'
 import { RouteMap } from '../components/RouteMap'
 import { StopPanel } from '../components/StopPanel'
@@ -8,7 +8,14 @@ import { useStore } from '../store/project'
 export function TreePage() {
   const project = useStore((s) => s.project)!
   const [picked, setPicked] = useState<Path>([])
-  const select = useCallback((path: Path) => setPicked(path), [])
+  const panel = useRef<HTMLDivElement>(null)
+  const move = useCallback((path: Path) => setPicked(path), [])
+  const select = useCallback((path: Path) => {
+    setPicked(path)
+    // On narrow screens the settings sit below the tree, out of sight.
+    if (window.matchMedia('(max-width: 1023px)').matches)
+      requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'nearest' }))
+  }, [])
   // Undo can remove the selected stop, so fall back to its closest surviving parent.
   let path = picked
   while (
@@ -18,11 +25,19 @@ export function TreePage() {
     path = path.slice(0, -1)
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <div className="h-80 sm:h-[60vh] lg:sticky lg:top-5 lg:h-[calc(100vh-8rem)]">
-        <RouteMap project={project} selected={path} onSelect={select} />
+    <>
+      <h1 className="sr-only">Tree</h1>
+      <div className="grid gap-6 lg:items-start lg:grid-cols-[minmax(0,1fr)_20rem] 2xl:grid-cols-[minmax(0,1fr)_21rem]">
+        <RouteMap
+          className="h-[60vh] lg:sticky lg:top-6 lg:h-[calc(100vh-3rem)]"
+          project={project}
+          selected={path}
+          onSelect={select}
+        />
+        <div ref={panel} className="scroll-mt-4">
+          <StopPanel key={nodeId(path)} path={path} onMove={move} />
+        </div>
       </div>
-      <StopPanel key={nodeId(path)} path={path} onMove={select} />
-    </div>
+    </>
   )
 }

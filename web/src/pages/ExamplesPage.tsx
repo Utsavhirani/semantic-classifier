@@ -1,7 +1,7 @@
-import { useState, type ChangeEvent } from 'react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { Path } from '../api/types'
-import { LeafSelect } from '../components/ui'
+import { FileButton, LeafSelect, Segmented } from '../components/ui'
 import { formatOf, importExamples, type ImportFormat, type ImportResult } from '../lib/importing'
 import { countExamples, leafPaths, MIN_EXAMPLES, nodeId, pretty, prettyPath } from '../lib/tree'
 import { useStore } from '../store/project'
@@ -35,12 +35,18 @@ export function ExamplesPage() {
     setLimit(PAGE)
   }
   const refile = (index: number, path: Path) =>
-    edit('Move message', (p) => ({
-      ...p,
-      [target]: p[target].map((e, i) => (i === index ? { ...e, path } : e)),
-    }))
+    edit(
+      'Move message',
+      (p) => ({
+        ...p,
+        [target]: p[target].map((e, i) => (i === index ? { ...e, path } : e)),
+      }),
+      { toast: `Moved to ${prettyPath(path)}` },
+    )
   const remove = (index: number) =>
-    edit('Delete message', (p) => ({ ...p, [target]: p[target].filter((_, i) => i !== index) }))
+    edit('Delete message', (p) => ({ ...p, [target]: p[target].filter((_, i) => i !== index) }), {
+      toast: 'Message deleted',
+    })
 
   const item = (leaf: Path | null) => {
     const count = leaf ? (counts.get(nodeId(leaf)) ?? 0) : list.length
@@ -52,7 +58,7 @@ export function ExamplesPage() {
           type="button"
           aria-pressed={!!on}
           onClick={() => pick(leaf)}
-          className={`flex w-full items-baseline justify-between gap-3 rounded px-3 py-1.5 text-left hover:bg-white ${on ? 'bg-sign! font-medium' : ''}`}
+          className={`flex w-full items-baseline justify-between gap-3 rounded-lg px-3 py-1.5 text-left ${on ? 'bg-soft font-semibold text-accent' : 'font-medium hover:bg-side'}`}
         >
           <span>
             {leaf ? pretty(leaf[leaf.length - 1]) : 'All messages'}
@@ -62,7 +68,7 @@ export function ExamplesPage() {
               </span>
             )}
           </span>
-          <span className={`tabular-nums ${few ? 'font-semibold text-exit' : ''}`}>
+          <span className={`tabular-nums ${few ? 'font-semibold text-danger' : ''}`}>
             {count}
             {few && ' (few)'}
           </span>
@@ -72,25 +78,23 @@ export function ExamplesPage() {
   }
 
   return (
-    <div className="grid gap-5 md:grid-cols-[17rem_minmax(0,1fr)]">
+    <div className="grid items-start gap-6 md:grid-cols-[15rem_minmax(0,1fr)]">
+      <h1 className="sr-only">Messages</h1>
       <nav aria-label="Labels">
-        <fieldset className="mb-3 flex gap-4 px-3">
-          <legend className="sr-only">Which messages</legend>
-          {(['examples', 'test_set'] as const).map((t) => (
-            <label key={t} className="flex items-center gap-1.5">
-              <input
-                type="radio"
-                name="target"
-                checked={target === t}
-                onChange={() => {
-                  setTarget(t)
-                  setLimit(PAGE)
-                }}
-              />
-              {t === 'examples' ? 'Training' : 'Test'}
-            </label>
-          ))}
-        </fieldset>
+        <div className="mb-3">
+          <Segmented
+            label="Which messages"
+            options={[
+              { id: 'examples', name: 'Training' },
+              { id: 'test_set', name: 'Test' },
+            ]}
+            value={target}
+            onChange={(t) => {
+              setTarget(t)
+              setLimit(PAGE)
+            }}
+          />
+        </div>
         <ul className="max-h-64 overflow-y-auto md:max-h-none">
           {item(null)}
           {leaves.map(item)}
@@ -106,7 +110,7 @@ export function ExamplesPage() {
         />
         <section className="sheet">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="sign">{active ? prettyPath(active) : 'All messages'}</h2>
+            <h2 className="title">{active ? prettyPath(active) : 'All messages'}</h2>
             <input
               type="search"
               aria-label="Search messages"
@@ -134,7 +138,7 @@ export function ExamplesPage() {
                   )}
                 </span>
                 <LeafSelect
-                  className="w-56! border-transparent! text-quiet hover:border-line!"
+                  className="w-64! border-transparent! text-quiet hover:border-edge!"
                   label={`Label for “${example.text}”`}
                   leaves={leaves}
                   value={example.path}
@@ -188,10 +192,7 @@ function AddMessages({
     setResult(r)
     return r
   }
-  const onFile = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
+  const onFile = async (file: File) => {
     setFileError(null)
     try {
       add(await file.text(), formatOf(file.name))
@@ -202,7 +203,7 @@ function AddMessages({
 
   return (
     <section className="sheet space-y-3">
-      <h2 className="sign">Add {kind} messages</h2>
+      <h2 className="title">Add {kind} messages</h2>
       <textarea
         aria-label="Messages, one per line"
         className="field"
@@ -229,22 +230,16 @@ function AddMessages({
         >
           Add messages
         </button>
-        <label className="btn cursor-pointer focus-within:outline-3 focus-within:outline-offset-2">
+        <FileButton accept=".csv,.jsonl,.ndjson,.txt" onFile={(file) => void onFile(file)}>
           Import a file
-          <input
-            type="file"
-            className="sr-only"
-            accept=".csv,.jsonl,.ndjson,.txt"
-            onChange={onFile}
-          />
-        </label>
+        </FileButton>
       </div>
       <p className="text-sm text-quiet">
         Files can be CSV with text and path columns (path like significant/billing/invoice), JSONL,
         or plain text. Rows without a path get the label chosen above.
       </p>
       {fileError && (
-        <p role="alert" className="text-exit">
+        <p role="alert" className="text-danger">
           {fileError}
         </p>
       )}
@@ -257,7 +252,7 @@ function AddMessages({
               ` Skipped ${result.leaked} already used for ${kind === 'test' ? 'training' : 'testing'}, which would make test scores look better than they are.`}
           </p>
           {result.errors.length > 0 && (
-            <ul className="mt-1 text-exit">
+            <ul className="mt-1 text-danger">
               {result.errors.slice(0, 6).map((e) => (
                 <li key={e}>{e}</li>
               ))}

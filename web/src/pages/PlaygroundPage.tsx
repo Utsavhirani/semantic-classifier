@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import type { Path, Prediction, Step } from '../api/types'
 import { RouteMap } from '../components/RouteMap'
 import { ThresholdSlider } from '../components/ThresholdSlider'
-import { LeafSelect, ProblemNote } from '../components/ui'
+import { Chevron, LeafSelect, ProblemNote } from '../components/ui'
 import { MAX_TEXT } from '../lib/importing'
 import {
   emptyLeaves,
@@ -14,24 +15,15 @@ import {
   ROOT_ID,
   samePath,
 } from '../lib/tree'
+import { usePlayground, type Recent } from '../store/playground'
 import { toProblem, useStore, type Problem } from '../store/project'
-
-interface Sent {
-  text: string
-  /** Known answer, when the message came from the test set. */
-  expected: Path | null
-  id: number
-}
 
 export function PlaygroundPage() {
   const project = useStore((s) => s.project)!
   const markTrained = useStore((s) => s.markTrained)
-  const [text, setText] = useState('')
-  const [sent, setSent] = useState<Sent | null>(null)
-  const [prediction, setPrediction] = useState<Prediction | null>(null)
+  const { text, sent, result, recent, setText, send, finish, clearResult } = usePlayground()
   const [error, setError] = useState<Problem | null>(null)
   const [busy, setBusy] = useState(false)
-  const nextId = useRef(1)
 
   // Runs for each message, and again when the project changes under it (a threshold moved,
   // an example was added), so the route on screen always matches the current settings.
@@ -43,12 +35,12 @@ export function PlaygroundPage() {
       try {
         const res = await api.predict(project, sent.text, abort.signal)
         if (abort.signal.aborted) return
-        setPrediction(res.prediction)
+        finish(sent, res.prediction)
         setError(null)
         markTrained(project)
       } catch (e) {
         if (abort.signal.aborted) return
-        setPrediction(null)
+        clearResult()
         setError(toProblem(e))
       }
       setBusy(false)
@@ -58,73 +50,101 @@ export function PlaygroundPage() {
       clearTimeout(timer)
       abort.abort()
     }
-  }, [project, sent, markTrained])
+  }, [project, sent, markTrained, finish, clearResult])
 
-  const send = useCallback((message: string, expected: Path | null) => {
-    if (!message.trim()) return
-    setPrediction(null)
-    setSent({ text: message.trim(), expected, id: nextId.current++ })
-  }, [])
   const submit = (e: FormEvent) => {
     e.preventDefault()
     send(text, null)
   }
   const tryTest = () => {
-    const pick = project.test_set[Math.floor(Math.random() * project.test_set.length)]
-    setText(pick.text)
+    const others = project.test_set.filter((t) => t.text !== sent?.text)
+    const pool = others.length ? others : project.test_set
+    const pick = pool[Math.floor(Math.random() * pool.length)]
     send(pick.text, pick.path)
   }
   const empty = emptyLeaves(project)
+  const others = recent.filter((r) => r.text !== sent?.text)
 
   return (
     <div className="space-y-5">
-      <form onSubmit={submit} className="flex flex-wrap gap-3">
-        <input
-          autoFocus
-          aria-label="Message"
-          placeholder="Type a customer message, such as “I was charged twice”"
-          className="field min-h-12! min-w-60 flex-1 px-4! text-lg"
-          maxLength={MAX_TEXT}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
-        <button className="btn btn-main min-h-12! px-6!" disabled={!text.trim()}>
-          Send
-        </button>
-        <button
-          type="button"
-          className="btn min-h-12!"
-          disabled={!project.test_set.length}
-          onClick={tryTest}
+      <h1 className="sr-only">Playground</h1>
+      <div>
+        <form
+          onSubmit={submit}
+          className="flex flex-wrap items-center gap-2 rounded-[14px] border border-edge bg-raised p-1.5 transition-colors focus-within:border-accent focus-within:shadow-[0_0_0_3px_var(--soft)] hover:border-ink focus-within:hover:border-accent"
         >
-          Try a test message
-        </button>
-      </form>
+          <input
+            autoFocus
+            aria-label="Message"
+            placeholder="Type a customer message, such as “I was charged twice”"
+            className="min-h-11 min-w-0 flex-[1_1_18rem] bg-transparent px-3.5 text-lg font-medium outline-none placeholder:font-normal"
+            maxLength={MAX_TEXT}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <button
+            type="button"
+            className="btn btn-quiet min-h-11! max-sm:flex-1"
+            disabled={!project.test_set.length}
+            title={project.test_set.length ? undefined : 'Your test set is empty'}
+            onClick={tryTest}
+          >
+            Try a test message
+          </button>
+          <button className="btn btn-main min-h-11! min-w-24 max-sm:flex-1" disabled={!text.trim()}>
+            Send
+          </button>
+        </form>
+        {others.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+            <h2 className="mr-1 text-quiet">Recent</h2>
+            {others.slice(0, 5).map((r) => (
+              <RecentChip key={r.text} item={r} onPick={() => send(r.text, r.expected)} />
+            ))}
+          </div>
+        )}
+      </div>
 
-      {!sent && empty.length > 0 && (
+      {empty.length > 0 && !error && (
         <ProblemNote
           problem={{
             message: 'These labels need training messages before you can send anything:',
             problems: empty.map(prettyPath),
           }}
+          action={
+            <Link className="btn" to="/examples">
+              Add messages
+            </Link>
+          }
         />
       )}
-      {error && <ProblemNote problem={error} />}
+      {error && (
+        <ProblemNote
+          problem={error}
+          onRetry={sent ? () => send(sent.text, sent.expected) : undefined}
+        />
+      )}
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_24rem]">
-        <div className="h-80 sm:h-[60vh] lg:sticky lg:top-5 lg:h-[calc(100vh-13rem)]">
-          <RouteMap project={project} prediction={prediction} runId={sent?.id} />
-        </div>
-        <div aria-live="polite" className="space-y-5">
-          {prediction && sent ? (
-            <>
-              <Outcome key={sent.id} prediction={prediction} expected={sent.expected} />
-              {prediction.trace.map((step) => (
-                <StepDetail key={step.node_id} step={step} />
-              ))}
-            </>
+      <div className="grid gap-6 lg:items-start lg:grid-cols-[minmax(0,1fr)_20rem] 2xl:grid-cols-[minmax(0,1fr)_22.5rem]">
+        <RouteMap
+          className="h-[60vh] lg:sticky lg:top-6 lg:h-[max(26rem,calc(100vh-11.5rem))]"
+          project={project}
+          prediction={result?.prediction}
+          runId={result?.id}
+        />
+        <div
+          aria-live="polite"
+          aria-busy={busy}
+          className={`max-sm:order-first ${busy && result ? 'opacity-70 transition-opacity delay-200' : ''}`}
+        >
+          {result && sent ? (
+            <Outcome
+              key={result.id}
+              prediction={result.prediction}
+              expected={result.id === sent.id ? sent.expected : null}
+            />
           ) : (
-            <p className="text-quiet">
+            <p className="rounded-[14px] border border-dashed border-edge/60 p-5 text-quiet">
               {busy
                 ? 'Sorting the message. The first one after a change also trains the classifier.'
                 : 'Send a message to see the route it takes, how sure each block is, and where it would leave for the LLM.'}
@@ -136,104 +156,160 @@ export function PlaygroundPage() {
   )
 }
 
+function RecentChip({ item, onPick }: { item: Recent; onPick: () => void }) {
+  return (
+    <button type="button" className="chip" onClick={onPick}>
+      <span className="max-w-56 truncate">{item.text}</span>
+      <span className={item.escalated ? 'text-danger' : 'text-quiet'}>
+        {item.escalated ? 'Ask the LLM' : pretty(item.path[item.path.length - 1])}
+      </span>
+    </button>
+  )
+}
+
+const blockName = (id: string) => (id === ROOT_ID ? 'First block' : pretty(id.split('/').pop()!))
+
 function Outcome({ prediction, expected }: { prediction: Prediction; expected: Path | null }) {
-  const project = useStore((s) => s.project)!
-  const edit = useStore((s) => s.edit)
-  const [label, setLabel] = useState<Path | null>(null)
-  const { path, escalated, trace, text } = prediction
+  const { path, escalated, trace } = prediction
   const last = trace[trace.length - 1]
   const right = expected && !escalated && samePath(expected, path)
-  const inTraining = project.examples.some((e) => e.text === text)
-  const leaves = leafPaths(project)
-  const chosen = label && leaves.some((l) => samePath(l, label)) ? label : null
 
   return (
-    <section className={`sheet border-t-8 ${escalated ? 'border-exit' : 'border-route'}`}>
-      <h2 className="sign">{escalated ? 'Would ask the LLM' : prettyPath(path)}</h2>
-      <p className="text-quiet">
-        {escalated
-          ? `${last.node_id === ROOT_ID ? 'The first block' : pretty(last.label && last.node_id.split('/').pop()!)} was ${last.confidence.toFixed(2)} sure of “${pretty(last.label)}” and needs ${last.threshold.toFixed(2)}.`
-          : 'Handled without the LLM.'}
-      </p>
-      {expected && (
-        <p className="mt-2">
-          Expected answer: <strong className="font-semibold">{prettyPath(expected)}</strong>
-          {!escalated && (right ? ', which matches.' : ', so this one is wrong.')}
+    <section className="sheet space-y-4 shadow-float">
+      <div>
+        <p className={`font-semibold ${escalated ? 'text-danger' : 'text-accent'}`}>
+          {escalated ? 'Would ask the LLM' : 'Handled without the LLM'}
         </p>
-      )}
-      {/* Test messages stay out of training, or test scores stop meaning anything. */}
-      {!expected &&
-        (inTraining ? (
-          <p className="mt-3 text-sm text-quiet">This message is in the training set.</p>
-        ) : (
-          <div className="mt-3 flex gap-2">
-            <LeafSelect label="Correct label" leaves={leaves} value={chosen} onChange={setLabel} />
-            <button
-              type="button"
-              className="btn shrink-0"
-              disabled={!chosen}
-              onClick={() =>
-                edit('Add training message', (p) => ({
-                  ...p,
-                  examples: [...p.examples, { text, path: chosen!, tags: [] }],
-                }))
-              }
-            >
-              Teach this
-            </button>
-          </div>
+        <h2 className="headline first-letter:uppercase">
+          {escalated ? `Not sure it’s ${pretty(last.label)}` : pretty(path[path.length - 1])}
+        </h2>
+        <p className="mt-1 text-quiet first-letter:uppercase">
+          {escalated
+            ? `${blockName(last.node_id)} needs ${last.threshold.toFixed(2)} to decide and got ${last.confidence.toFixed(2)}.`
+            : path.slice(0, -1).map(pretty).join(', ')}
+        </p>
+        {expected && (
+          <p className="mt-2">
+            The right answer is <strong className="font-semibold">{prettyPath(expected)}</strong>
+            {!escalated && (right ? ', so this is correct.' : ', so this one is wrong.')}
+          </p>
+        )}
+      </div>
+      <div className="divide-y divide-line border-y border-line">
+        {trace.map((step) => (
+          <StepRow key={step.node_id} step={step} isLast={step === last} />
         ))}
+      </div>
+      {/* Test messages stay out of training, or test scores stop meaning anything. */}
+      {!expected && <Teach text={prediction.text} />}
     </section>
   )
 }
 
-function StepDetail({ step }: { step: Step }) {
+function Teach({ text }: { text: string }) {
   const project = useStore((s) => s.project)!
-  const path = step.node_id === ROOT_ID ? [] : step.node_id.split('/')
-  const node = findNode(project, path)
-  const scores = Object.entries(step.scores).sort((a, b) => b[1] - a[1])
+  const edit = useStore((s) => s.edit)
+  const [label, setLabel] = useState<Path | null>(null)
+  const leaves = leafPaths(project)
+  const known = project.examples.find((e) => e.text === text)
+  if (known)
+    return (
+      <p className="text-sm text-quiet">
+        This message is in the training set, under {prettyPath(known.path)}.
+      </p>
+    )
+  const chosen = label && leaves.some((l) => samePath(l, label)) ? label : null
   return (
-    <section className="sheet space-y-3">
-      <h3 className="flex items-baseline justify-between text-lg font-semibold">
-        {path.length ? pretty(path[path.length - 1]) : 'First block'}
-        <span className={`tabular-nums ${step.escalated ? 'text-exit' : 'text-route'}`}>
-          {step.confidence.toFixed(2)} {node?.confidence === 'margin' && 'lead'}
+    <div>
+      <p className="mb-1.5 font-medium">Add it to training as</p>
+      <div className="flex gap-2">
+        <LeafSelect label="Correct label" leaves={leaves} value={chosen} onChange={setLabel} />
+        <button
+          type="button"
+          className="btn shrink-0"
+          disabled={!chosen}
+          onClick={() =>
+            edit(
+              'Add training message',
+              (p) => ({ ...p, examples: [...p.examples, { text, path: chosen!, tags: [] }] }),
+              { toast: `Added to ${prettyPath(chosen!)}` },
+            )
+          }
+        >
+          Add
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** Only the deciding block starts open. Using a step keeps it open while results change. */
+function StepRow({ step, isLast }: { step: Step; isLast: boolean }) {
+  const project = useStore((s) => s.project)!
+  const [pinned, setPinned] = useState<boolean | null>(null)
+  const open = pinned ?? isLast
+  const path = step.node_id === ROOT_ID ? [] : step.node_id.split('/')
+  const margin = findNode(project, path)?.confidence === 'margin'
+  const scores = Object.entries(step.scores).sort((a, b) => b[1] - a[1])
+  const color = step.escalated ? 'bg-danger' : 'bg-accent'
+  return (
+    <div>
+      <button
+        type="button"
+        aria-expanded={open}
+        className="flex min-h-11 w-full items-center gap-2 py-2 text-left"
+        onClick={() => setPinned(!open)}
+      >
+        <Chevron open={open} />
+        <span className="min-w-0 flex-1">
+          <strong className="font-semibold">{blockName(step.node_id)}</strong>{' '}
+          {step.escalated ? 'leaned to' : 'chose'} {pretty(step.label)}
         </span>
-      </h3>
-      <ul className="space-y-1">
-        {scores.map(([label, score]) => (
-          <li key={label} className="grid grid-cols-[8.5rem_1fr_2.5rem] items-center gap-2">
-            <span className={`truncate ${label === step.label ? 'font-semibold' : ''}`}>
-              {pretty(label)}
-            </span>
-            <span className="h-2.5 bg-ground">
-              <span
-                className={`block h-full ${
-                  label !== step.label ? 'bg-line' : step.escalated ? 'bg-exit' : 'bg-route'
-                }`}
-                style={{ width: `${score * 100}%` }}
-              />
-            </span>
-            <span className="text-right tabular-nums">{score.toFixed(2)}</span>
-          </li>
-        ))}
-      </ul>
-      <ThresholdSlider path={path} />
-      {step.neighbors.length > 0 && (
-        <div>
-          <h4 className="font-medium">Closest training messages</h4>
-          <ul>
-            {step.neighbors.map((n, i) => (
-              <li key={i} className="flex justify-between gap-3">
-                <span className="min-w-0 break-words">
-                  {n.text} <span className="text-sm text-quiet">{pretty(n.label)}</span>
+        <span className={`font-semibold tabular-nums ${step.escalated ? 'text-danger' : ''}`}>
+          {step.confidence.toFixed(2)}
+          {margin && ' lead'}
+        </span>
+      </button>
+      {open && (
+        <div
+          className="space-y-4 pb-4"
+          onPointerDown={() => setPinned(true)}
+          onKeyDown={() => setPinned(true)}
+        >
+          <ul className="space-y-1.5 text-sm">
+            {scores.map(([label, score]) => (
+              <li key={label} className="grid grid-cols-[7.75rem_1fr_2.25rem] items-center gap-2.5">
+                <span className={`truncate ${label === step.label ? 'font-semibold' : ''}`}>
+                  {pretty(label)}
                 </span>
-                <span className="text-quiet tabular-nums">{n.similarity.toFixed(2)}</span>
+                <span className="h-1.5 overflow-hidden rounded-full bg-line">
+                  <span
+                    className={`block h-full rounded-full ${label === step.label ? color : 'bg-edge'}`}
+                    style={{ width: `${score * 100}%` }}
+                  />
+                </span>
+                <span className="text-right tabular-nums">{score.toFixed(2)}</span>
               </li>
             ))}
           </ul>
+          <ThresholdSlider path={path} />
+          {step.neighbors.length > 0 && (
+            <div>
+              <h3 className="font-semibold">Closest training messages</h3>
+              <ul className="mt-1 space-y-1 text-sm">
+                {step.neighbors.map((n, i) => (
+                  <li key={i} className="flex justify-between gap-3">
+                    <span className="min-w-0 break-words">
+                      {n.text} <span className="text-quiet">({pretty(n.label)})</span>
+                    </span>
+                    <span className="text-quiet tabular-nums">{n.similarity.toFixed(2)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       )}
-    </section>
+    </div>
   )
 }

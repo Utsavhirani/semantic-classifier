@@ -5,20 +5,23 @@ import {
   Position,
   ReactFlow,
   ReactFlowProvider,
-  getSmoothStepPath,
+  getBezierPath,
   useReactFlow,
   type Edge,
   type EdgeProps,
   type Node,
   type NodeProps,
 } from '@xyflow/react'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Path, Prediction, Project, Step } from '../api/types'
-import { COL, layoutTree } from '../lib/layout'
+import { layoutTree, STOP_WIDTH } from '../lib/layout'
 import { countExamples, findNode, MIN_EXAMPLES, nodeId, pretty, samePath } from '../lib/tree'
+import { TreeOutline } from './TreeOutline'
 
-const WIDTH = COL - 48
 const STEP_DELAY = 0.24
+/** Below this zoom the names are too small to read, so the outline is shown instead. */
+const MIN_READABLE = 0.7
+const FIT = { padding: 0.03, maxZoom: 1.05 }
 
 type StopData = {
   name: string
@@ -29,7 +32,6 @@ type StopData = {
   onSelect?: () => void
   step?: Step
   reached: boolean
-  dimmed: boolean
   delay: number
   runId: number
 }
@@ -41,27 +43,29 @@ function Stop({ data }: NodeProps<StopNode>) {
   const { isBlock, step, reached, selected, onSelect, count } = data
   const escalated = step?.escalated
   const tone = escalated
-    ? 'border-exit bg-white'
+    ? 'border-danger bg-raised text-danger shadow-[inset_0_0_0_1px_var(--danger)]'
     : reached
-      ? 'border-route bg-route text-white'
-      : isBlock
-        ? 'border-ink bg-white'
-        : 'border-line bg-white'
-  const shape = isBlock ? 'min-h-11 rounded-md border-[3px]' : 'min-h-8 rounded-full border-2'
-  const className = `relative flex w-full items-center justify-between gap-2 px-3 text-left leading-tight transition-opacity ${shape} ${tone} ${
-    selected ? 'bg-sign!' : ''
-  } ${data.dimmed ? 'opacity-55' : ''}`
+      ? 'border-accent bg-accent text-on-accent'
+      : selected
+        ? 'border-accent bg-soft shadow-[inset_0_0_0_1px_var(--accent)]'
+        : isBlock
+          ? 'border-edge/70 bg-raised'
+          : 'border-line bg-raised text-quiet'
+  const className = `flex h-full w-full items-center justify-between gap-2 rounded-[10px] border px-3 text-left leading-tight ${tone} ${
+    onSelect && !selected ? 'hover:border-accent' : ''
+  }`
+  const few = !isBlock && count < MIN_EXAMPLES
   const body = (
     <>
-      <span className="truncate font-medium">{data.name}</span>
+      <span className={`truncate ${reached || isBlock ? 'font-semibold' : 'font-medium'}`}>
+        {data.name}
+      </span>
       {step ? (
         <span className="shrink-0 font-semibold tabular-nums">{step.confidence.toFixed(2)}</span>
       ) : (
-        !reached && (
+        onSelect && (
           <span
-            className={`shrink-0 text-sm tabular-nums ${
-              !isBlock && count < MIN_EXAMPLES ? 'font-semibold text-exit' : 'text-quiet'
-            } ${selected ? 'text-ink!' : ''}`}
+            className={`shrink-0 text-[13px] tabular-nums ${few ? 'font-semibold text-danger' : 'text-quiet'}`}
             title={isBlock ? 'Confidence threshold' : 'Training messages'}
           >
             {isBlock ? `≥ ${data.threshold?.toFixed(2)}` : count}
@@ -74,22 +78,28 @@ function Stop({ data }: NodeProps<StopNode>) {
     <>
       <Handle type="target" position={Position.Left} className="opacity-0" />
       {onSelect ? (
-        <button type="button" className={className} aria-pressed={selected} onClick={onSelect}>
+        <button
+          type="button"
+          className={className}
+          title={data.name}
+          aria-pressed={selected}
+          onClick={onSelect}
+        >
           {body}
         </button>
       ) : (
-        <div className={className}>{body}</div>
+        <div className={className} title={data.name}>
+          {body}
+        </div>
       )}
       {escalated && (
-        <div
+        <span
           key={data.runId}
-          className="arrive absolute top-full left-5 border-l-[5px] border-exit pt-2"
+          className="arrive absolute top-full left-2 mt-1 rounded-md bg-danger px-2 py-0.5 text-[13px] font-semibold whitespace-nowrap text-on-accent"
           style={{ animationDelay: `${data.delay}s` }}
         >
-          <span className="block rounded-r bg-exit px-2 text-sm font-semibold whitespace-nowrap text-white">
-            Ask the LLM
-          </span>
-        </div>
+          Ask the LLM
+        </span>
       )}
       <Handle type="source" position={Position.Right} className="opacity-0" />
     </>
@@ -97,30 +107,27 @@ function Stop({ data }: NodeProps<StopNode>) {
 }
 
 function Line({ data, ...p }: EdgeProps<LineEdge>) {
-  const [path] = getSmoothStepPath({ ...p, borderRadius: 14 })
+  const [path] = getBezierPath(p)
   return (
     <>
-      <BaseEdge path={path} style={{ stroke: 'var(--color-line)', strokeWidth: 4 }} />
+      <BaseEdge
+        path={path}
+        style={{ stroke: 'color-mix(in srgb, var(--edge) 50%, var(--page))', strokeWidth: 1.5 }}
+      />
       {data?.state === 'taken' && (
         <path
           key={data.runId}
           d={path}
           pathLength={1}
           fill="none"
-          stroke="var(--color-route)"
-          strokeWidth={7}
+          stroke="var(--accent)"
+          strokeWidth={3}
           className="route-line"
           style={{ animationDelay: `${data.delay}s` }}
         />
       )}
       {data?.state === 'guess' && (
-        <path
-          d={path}
-          fill="none"
-          stroke="var(--color-exit)"
-          strokeWidth={4}
-          strokeDasharray="3 7"
-        />
+        <path d={path} fill="none" stroke="var(--danger)" strokeWidth={2} strokeDasharray="4 5" />
       )}
     </>
   )
@@ -134,7 +141,7 @@ interface Props {
   selected?: Path | null
   onSelect?: (path: Path) => void
   prediction?: Prediction | null
-  /** Increases with every new message, to replay the route. */
+  /** Changes with every new message, to replay the route. */
   runId?: number
 }
 
@@ -154,14 +161,13 @@ function Map({ project, selected, onSelect, prediction, runId = 0 }: Props) {
       const depth = path.length
       const step = steps.get(id)
       const reached = depth > 0 && depth <= taken.length && samePath(taken.slice(0, depth), path)
-      const onRoute = reached || !!step
       nodes.push({
         id,
         type: 'stop',
         position: { x, y },
         origin: [0, 0.5],
-        width: WIDTH,
-        height: isBlock ? 44 : 32,
+        width: STOP_WIDTH,
+        height: isBlock ? 40 : 34,
         style: { pointerEvents: 'all' },
         data: {
           name: depth ? pretty(path[depth - 1]) : 'Message',
@@ -171,8 +177,7 @@ function Map({ project, selected, onSelect, prediction, runId = 0 }: Props) {
           selected: !!selected && samePath(selected, path),
           onSelect: onSelect && (() => onSelect(path)),
           step,
-          reached: onRoute && !step?.escalated,
-          dimmed: !!prediction && !onRoute,
+          reached: (reached || !!step) && !step?.escalated,
           delay: depth * STEP_DELAY,
           runId,
         },
@@ -200,7 +205,7 @@ function Map({ project, selected, onSelect, prediction, runId = 0 }: Props) {
   const shape = nodes.map((n) => n.id).join()
   useEffect(() => {
     if (!box.current) return
-    const observer = new ResizeObserver(() => void flow.fitView({ padding: 0.04, maxZoom: 1.1 }))
+    const observer = new ResizeObserver(() => void flow.fitView(FIT))
     observer.observe(box.current)
     return () => observer.disconnect()
   }, [flow, shape])
@@ -222,17 +227,41 @@ function Map({ project, selected, onSelect, prediction, runId = 0 }: Props) {
         minZoom={0.3}
         maxZoom={1.6}
         fitView
-        fitViewOptions={{ padding: 0.04, maxZoom: 1.1 }}
+        fitViewOptions={FIT}
         aria-label="Classifier tree"
       >
-        <Controls showInteractive={false} position="bottom-left" />
+        <Controls showInteractive={false} position="bottom-left" fitViewOptions={FIT} />
       </ReactFlow>
     </div>
   )
 }
 
-export const RouteMap = (props: Props) => (
-  <ReactFlowProvider>
-    <Map {...props} />
-  </ReactFlowProvider>
-)
+export function RouteMap({ className = '', ...props }: Props & { className?: string }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(0)
+  useLayoutEffect(() => {
+    const el = box.current!
+    setWidth(el.clientWidth)
+    const observer = new ResizeObserver(() => setWidth(el.clientWidth))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  const mapWidth = useMemo(
+    () => Math.max(...layoutTree(props.project).map((s) => s.x)) + STOP_WIDTH,
+    [props.project],
+  )
+  return (
+    <div ref={box} className="min-w-0 self-stretch">
+      {width > 0 &&
+        (width < mapWidth * MIN_READABLE ? (
+          <TreeOutline {...props} />
+        ) : (
+          <div className={className}>
+            <ReactFlowProvider>
+              <Map {...props} />
+            </ReactFlowProvider>
+          </div>
+        ))}
+    </div>
+  )
+}

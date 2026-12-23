@@ -1,73 +1,216 @@
 @import 'tailwindcss';
 @import '@xyflow/react/dist/base.css';
-@import '@fontsource/barlow/400.css';
-@import '@fontsource/barlow/500.css';
-@import '@fontsource/barlow/600.css';
-@import '@fontsource/barlow-condensed/600.css';
+@import '@fontsource-variable/instrument-sans/wght.css';
 
-/* Wayfinding: a route map on pale concrete. Green is a taken route, red leaves the line. */
-@theme {
-  --font-sans: 'Barlow', sans-serif;
-  --font-sign: 'Barlow Condensed', sans-serif;
-  --color-ground: #e6ecee;
-  --color-sheet: #ffffff;
-  --color-ink: #12303d;
-  --color-quiet: #506873;
-  --color-line: #b4c4ca;
-  --color-route: #00745a;
-  --color-exit: #bf2440;
-  --color-sign: #ffcb2e;
-  /* Chart series, checked for colour-blind separation. */
-  --color-handled: #4a3aa7;
-  --color-accuracy: #00875f;
-}
-
+/* Every colour has a light and a dark value. Components only use the names below. */
 :root {
   color-scheme: light;
+  --page: #ffffff;
+  --side: #f6f7f9;
+  --raised: #ffffff;
+  --ink: #111318;
+  --quiet: #5b616e;
+  --line: #e3e5ea;
+  --edge: #868d9b;
+  --accent: #1f4bff;
+  --accent-strong: #1638cc;
+  --on-accent: #ffffff;
+  --soft: #eef2ff;
+  --danger: #c81e4a;
+  --danger-soft: #fdeef2;
+  --handled: #1f4bff;
+  --accuracy: #00875f;
+  --shadow: 0 12px 32px rgb(17 19 24 / 0.1);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%235b616e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --page: #14161c;
+  --side: #0f1116;
+  --raised: #1c1f27;
+  --ink: #eef0f5;
+  --quiet: #a4abba;
+  --line: #2c313c;
+  --edge: #6f778a;
+  --accent: #8aa4ff;
+  --accent-strong: #a9bcff;
+  --on-accent: #0d1230;
+  --soft: #222b4d;
+  --danger: #ff8098;
+  --danger-soft: #3a1f29;
+  --handled: #6b8cff;
+  --accuracy: #1fa97c;
+  --shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23a4abba' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+}
+
+@theme inline {
+  --font-sans: 'Instrument Sans Variable', system-ui, sans-serif;
+  --color-page: var(--page);
+  --color-side: var(--side);
+  --color-raised: var(--raised);
+  --color-ink: var(--ink);
+  --color-quiet: var(--quiet);
+  --color-line: var(--line);
+  --color-edge: var(--edge);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-on-accent: var(--on-accent);
+  --color-soft: var(--soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-handled: var(--handled);
+  --color-accuracy: var(--accuracy);
+  --shadow-float: var(--shadow);
 }
 
 body {
   margin: 0;
-  background: var(--color-ground);
-  color: var(--color-ink);
-  font-size: 16px;
+  background: var(--page);
+  color: var(--ink);
+  font-size: 15px;
   line-height: 1.45;
 }
 
-:focus-visible {
-  outline: 3px solid var(--color-ink);
-  outline-offset: 2px;
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
 }
 
 button:not(:disabled),
-select,
+select:not(:disabled),
 summary {
   cursor: pointer;
 }
 
+::placeholder {
+  color: var(--quiet);
+  opacity: 1;
+}
+
 @layer components {
   .btn {
-    @apply inline-flex min-h-9 items-center justify-center rounded bg-white px-3 font-medium ring-1 ring-line ring-inset hover:ring-ink disabled:opacity-50 disabled:hover:ring-line;
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-edge/60 bg-raised px-3.5 font-medium whitespace-nowrap transition-colors hover:border-edge hover:bg-side active:bg-line disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-edge/60 disabled:hover:bg-raised;
   }
   .btn-main {
-    @apply bg-ink text-white ring-ink hover:bg-ink/85;
+    @apply border-transparent bg-accent font-semibold text-on-accent hover:border-transparent hover:bg-accent-strong active:bg-accent-strong disabled:hover:border-transparent disabled:hover:bg-accent;
+  }
+  .btn-danger {
+    @apply text-danger hover:border-danger hover:bg-danger-soft active:bg-danger-soft;
   }
   .btn-quiet {
-    @apply bg-transparent px-1.5 text-quiet underline decoration-line underline-offset-4 ring-0 hover:text-ink hover:decoration-ink;
+    @apply border-transparent bg-transparent px-2.5 text-quiet hover:border-transparent hover:text-ink;
+  }
+  .chip {
+    @apply inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full border border-line bg-raised px-3.5 font-medium transition-colors hover:border-edge aria-pressed:border-accent aria-pressed:bg-soft aria-pressed:text-accent;
   }
   .field {
-    @apply min-h-9 w-full rounded border border-quiet/60 bg-white px-2.5 py-1;
+    @apply min-h-10 w-full rounded-lg border border-edge bg-raised px-3 py-1.5 text-ink transition-colors hover:border-ink;
+  }
+  select.field {
+    @apply appearance-none truncate pr-9;
+    background-image: var(--chevron);
+    background-position: right 0.7rem center;
+    background-repeat: no-repeat;
   }
   .sheet {
-    @apply rounded-lg bg-sheet p-5;
+    @apply rounded-[14px] border border-line bg-raised p-5;
   }
-  .sign {
-    @apply font-sign text-2xl leading-tight font-semibold;
+  .title {
+    @apply text-xl leading-tight font-semibold tracking-tight;
+  }
+  .headline {
+    @apply text-[2rem] leading-[1.12] font-semibold tracking-[-0.02em] text-balance;
+  }
+  .link {
+    @apply font-medium text-accent underline decoration-accent/40 underline-offset-4 hover:decoration-accent;
+  }
+  .table-head {
+    @apply align-bottom text-[13px] text-quiet;
   }
 }
 
-input[type='range'] {
-  accent-color: var(--color-ink);
+/* Touch screens: iOS zooms into fields under 16px, and fingers need more height. */
+@media (pointer: coarse) {
+  .field {
+    font-size: 16px;
+  }
+  .btn,
+  .field,
+  .chip {
+    min-height: 44px;
+  }
+}
+
+.slider {
+  --track: linear-gradient(var(--accent), var(--accent)) 0 / var(--fill, 0%) 100% no-repeat
+    var(--line);
+  appearance: none;
+  height: 24px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--track);
+}
+.slider::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--track);
+}
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -6px;
+  border: 3px solid var(--raised);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+.slider::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border: 3px solid var(--raised);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--accent);
+}
+
+.react-flow {
+  --xy-background-color: transparent;
+  --xy-controls-button-background-color: var(--raised);
+  --xy-controls-button-background-color-hover: var(--side);
+  --xy-controls-button-color: var(--ink);
+  --xy-controls-button-color-hover: var(--ink);
+  --xy-controls-button-border-color: var(--line);
+  --xy-attribution-background-color: transparent;
+}
+.react-flow__controls {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.react-flow__controls-button {
+  width: 32px;
+  height: 32px;
+  background: var(--raised);
+  color: var(--ink);
+}
+.react-flow__attribution a {
+  color: var(--quiet);
 }
 
 /* The route draws itself along the line, one block after another. */
@@ -75,11 +218,14 @@ input[type='range'] {
   stroke-dasharray: 1;
   animation: draw 0.28s ease-out both;
 }
-
 .arrive {
   animation: arrive 0.2s ease-out both;
 }
-
+.skeleton {
+  border-radius: 8px;
+  background: var(--line);
+  animation: pulse 1.4s ease-in-out infinite;
+}
 @keyframes draw {
   from {
     stroke-dashoffset: 1;
@@ -88,16 +234,15 @@ input[type='range'] {
     stroke-dashoffset: 0;
   }
 }
-
 @keyframes arrive {
   from {
     opacity: 0;
   }
 }
-
 @media (prefers-reduced-motion: reduce) {
   .route-line,
-  .arrive {
+  .arrive,
+  .skeleton {
     animation: none;
   }
 }

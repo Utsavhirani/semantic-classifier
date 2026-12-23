@@ -1,17 +1,24 @@
-import { useEffect, useMemo } from 'react'
+import { lazy, Suspense, useEffect, useMemo } from 'react'
 import { Navigate, NavLink, Route, Routes } from 'react-router-dom'
 import { ProblemNote } from './components/ui'
 import { trainingKey } from './lib/tree'
 import { ExamplesPage } from './pages/ExamplesPage'
 import { PlaygroundPage } from './pages/PlaygroundPage'
 import { ProjectPage } from './pages/ProjectPage'
+import { RunsPage } from './pages/RunsPage'
 import { TreePage } from './pages/TreePage'
 import { useStore } from './store/project'
+import { useRuns } from './store/runs'
+
+// The chart library is only needed here.
+const EvalsPage = lazy(() => import('./pages/EvalsPage').then((m) => ({ default: m.EvalsPage })))
 
 const TABS = [
   { to: '/tree', name: 'Tree' },
   { to: '/examples', name: 'Messages' },
   { to: '/playground', name: 'Playground' },
+  { to: '/evals', name: 'Evals' },
+  { to: '/runs', name: 'Runs' },
   { to: '/project', name: 'Project' },
 ]
 
@@ -22,7 +29,12 @@ export default function App() {
   const load = useStore((s) => s.load)
   const startBlank = useStore((s) => s.startBlank)
 
-  useEffect(() => void load(), [load])
+  const loadRuns = useRuns((s) => s.load)
+
+  useEffect(() => {
+    void load()
+    void loadRuns()
+  }, [load, loadRuns])
 
   return (
     <div className="mx-auto max-w-[100rem] px-4 pb-10 sm:px-6">
@@ -59,6 +71,15 @@ export default function App() {
             <Route path="/tree" element={<TreePage />} />
             <Route path="/examples" element={<ExamplesPage />} />
             <Route path="/playground" element={<PlaygroundPage />} />
+            <Route
+              path="/evals"
+              element={
+                <Suspense fallback={<p className="text-quiet">Loading…</p>}>
+                  <EvalsPage />
+                </Suspense>
+              }
+            />
+            <Route path="/runs" element={<RunsPage />} />
             <Route path="/project" element={<ProjectPage />} />
             <Route path="*" element={<Navigate to="/playground" replace />} />
           </Routes>

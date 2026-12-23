@@ -82,3 +82,74 @@ export interface TuneResponse {
   validation_size: number
   validation: { coverage: number; accuracy_on_handled: number | null }
 }
+
+export type TestSource = 'request' | 'project' | 'split'
+export type Status = 'correct' | 'wrong' | 'escalated'
+
+export interface NodeReport {
+  node_id: string
+  labels: string[]
+  support: number
+  accuracy: number
+  macro_f1: number
+  per_label: Record<string, { precision: number; recall: number; f1: number; support: number }>
+  /** Rows are true labels, columns predicted labels, both in `labels` order. */
+  confusion: number[][]
+  threshold: number
+  escalation_rate: number
+  accuracy_on_handled: number | null
+}
+
+export interface EndToEnd {
+  n: number
+  correct: number
+  wrong: number
+  escalated: number
+  path_accuracy: number
+  coverage: number
+  escalation_rate: number
+  accuracy_on_handled: number | null
+  escalated_would_be_correct: number
+  escalated_would_be_wrong: number
+  escalations_by_node: Record<string, number>
+  errors_by_node: Record<string, number>
+}
+
+export interface TagStats {
+  n: number
+  correct: number
+  wrong: number
+  escalated: number
+}
+
+export interface EvalItem {
+  text: string
+  tags: string[]
+  gold: Path
+  predicted: Path
+  best_guess: Path
+  status: Status
+  escalated_at: string | null
+  first_wrong_node: string | null
+}
+
+export interface EvalReport {
+  n: number
+  end_to_end: EndToEnd
+  per_node: Record<string, NodeReport>
+  by_tag: Record<string, TagStats>
+  items: EvalItem[]
+  latency: { n: number; mean_ms: number; p50_ms: number; p95_ms: number } | null
+}
+
+export interface EvaluateResponse {
+  model_id: string
+  test_source: TestSource
+  report: EvalReport
+}
+
+export interface SweepPoint {
+  threshold: number
+  coverage: number
+  accuracy_on_handled: number | null
+}

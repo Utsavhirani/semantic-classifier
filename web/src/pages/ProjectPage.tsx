@@ -2,6 +2,7 @@ import { useEffect, useState, type ChangeEvent } from 'react'
 import { api } from '../api/client'
 import type { EmbedderInfo } from '../api/types'
 import { Field, ProblemNote } from '../components/ui'
+import { fileName, saveFile } from '../lib/format'
 import { parseProject } from '../lib/tree'
 import { toProblem, useStore, type Problem } from '../store/project'
 
@@ -37,15 +38,19 @@ export function ProjectPage() {
       edit('Open a project', () => next)
     })
   }
-  const download = () => {
-    const url = URL.createObjectURL(
+  const download = () =>
+    saveFile(
       new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' }),
+      `${fileName(project.name)}.json`,
     )
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${project.name.replace(/[^\w.-]+/g, '_') || 'classifier'}.json`
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  const [exporting, setExporting] = useState(false)
+  const classifierFile = `${fileName(project.name)}.semclf`
+  const exportClassifier = async () => {
+    setExporting(true)
+    await attempt(`Downloaded ${classifierFile}.`, async () => {
+      saveFile(await api.export(project), classifierFile)
+    })
+    setExporting(false)
   }
 
   const id = (e: { kind: string; model: string }) => `${e.kind}:${e.model}`
@@ -130,6 +135,31 @@ export function ProjectPage() {
         </div>
         {note && <p role="status">{note}</p>}
         {error && <ProblemNote problem={error} />}
+      </section>
+      <section className="sheet min-w-0 space-y-3 md:col-span-2">
+        <h2 className="sign">Use it in your bot</h2>
+        <p className="text-quiet">
+          The .semclf file holds the trained classifier with your current thresholds. Load it with
+          the Python library in this project’s core folder.
+        </p>
+        <button
+          type="button"
+          className="btn btn-main"
+          disabled={exporting}
+          onClick={() => void exportClassifier()}
+        >
+          {exporting ? 'Preparing…' : 'Download classifier'}
+        </button>
+        <pre className="overflow-x-auto rounded bg-ground p-4 text-sm">{`# pip install ./core
+from semclf import HierarchicalClassifier
+
+clf = HierarchicalClassifier.load("${classifierFile}")
+result = clf.predict("I was charged twice")
+
+if result.escalated:
+    answer = ask_llm("I was charged twice")  # your own LLM call
+else:
+    print(result.path)`}</pre>
       </section>
     </div>
   )

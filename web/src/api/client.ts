@@ -1,8 +1,10 @@
 import type {
   EmbedderInfo,
+  EvaluateResponse,
   Health,
   Prediction,
   Project,
+  SweepPoint,
   TrainResponse,
   TuneResponse,
 } from './types'
@@ -34,7 +36,7 @@ export function parseError(status: number, body: unknown): ApiError {
   return new ApiError(status, typeof detail === 'string' ? detail : `HTTP ${status}`)
 }
 
-async function request<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+async function send(path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
   let res: Response
   try {
     res = await fetch(`/api${path}`, {
@@ -48,7 +50,11 @@ async function request<T>(path: string, body?: unknown, signal?: AbortSignal): P
     throw new ApiError(0, 'The API server is not responding')
   }
   if (!res.ok) throw parseError(res.status, await res.json().catch(() => null))
-  return res.json() as Promise<T>
+  return res
+}
+
+async function request<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  return (await send(path, body, signal)).json() as Promise<T>
 }
 
 /** Predicting and training never read the test set, so it is not sent. */
@@ -67,4 +73,29 @@ export const api = {
     ),
   tune: (project: Project, node: string, target_accuracy: number) =>
     request<TuneResponse>('/tune', { project: forTraining(project), node, target_accuracy }),
+  /** The full best-guess route with neighbours, ignoring thresholds. */
+  explain: (project: Project, text: string, signal?: AbortSignal) =>
+    request<{ prediction: Prediction }>(
+      '/predict',
+      {
+        project: forTraining({
+          ...project,
+          nodes: project.nodes.map((n) => ({ ...n, threshold: 0 })),
+        }),
+        text,
+        neighbors: 4,
+      },
+      signal,
+    ),
+  evaluate: (project: Project, latency_samples: number, signal?: AbortSignal) =>
+    request<EvaluateResponse>('/evaluate', { project, latency_samples }, signal),
+  /** `node` null moves every block together. */
+  sweep: (project: Project, node: string | null, signal?: AbortSignal) =>
+    request<{ points: SweepPoint[] }>(
+      '/sweep',
+      { project, node, grid: Array.from({ length: 51 }, (_, i) => i / 50) },
+      signal,
+    ),
+  export: async (project: Project) =>
+    (await send('/export', { project: forTraining(project) })).blob(),
 }

@@ -38,12 +38,15 @@ The Vite dev server forwards `/api` to `localhost:8010` (set `SEMCLF_API_URL` to
 | Tree | add, rename, split, merge and remove labels; set each block's method and threshold, or ask for a suggested one |
 | Messages | manage training and test messages; paste them, or import CSV, JSONL or text |
 | Playground | send a message and watch its route, with scores, thresholds and the closest training messages |
-| Project | name, embedding model, download/open the project file, load the sample |
+| Evals | live results on the test set: LLM share and cost, per-block accuracy and mix-ups, draggable thresholds, results by tag, and every wrong or escalated message with a way to fix it |
+| Runs | compare saved runs side by side and bring back a run's settings |
+| Project | name, embedding model, download/open the project file, download the trained classifier (`.semclf`) |
 
 The project lives in the browser (IndexedDB), so download a copy to back it up. Every
 change can be undone. Moving a threshold re-runs the current message without retraining.
 Imports skip messages that are already in the other set, so test messages don't leak
-into training.
+into training. Fixing a mistake on the Evals page *moves* the message from the test set to
+training for the same reason, and Runs flags runs that used different test messages.
 
 ## Core library (`semclf`)
 

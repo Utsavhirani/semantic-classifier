@@ -153,8 +153,8 @@ from the paths, so you never label the same message twice.
 | **Threshold sweep chart** | per node: threshold vs (escalation rate, retained accuracy). Pick the operating point. |
 | Estimated LLM cost | escalations × user-set $/call, projected per 1k / 1M messages |
 | Latency | p50/p95 ms per message for the embedding classifier |
-| Misclassified list | click one → see its nearest examples → one-click "add to training as correct label" |
-| Run comparison | every train+eval run is saved (method, thresholds, metrics), shown side by side |
+| Misclassified list | click one → see its nearest examples → one-click "move to training" (moved, not copied, so the test set stays honest) |
+| Run comparison | results update live; save a run to keep its methods, thresholds and metrics, then compare side by side |
 
 Test set: an uploaded file, or an automatic stratified split (default 80/20, fixed seed).
 The starter dataset ships a separate hand-checked test set so the numbers are honest.
@@ -193,7 +193,7 @@ and are never stored, and request sizes are capped.
 3. **Playground.** Type a message and watch it **flow through the tree**: each node lights up with its confidence, and an escalation is shown as a red "→ LLM" exit. Shows the nearest training examples per step.
 4. **Evals.** Metric cards, per-block confusion matrices, the path-accuracy table, threshold sweep charts with draggable thresholds, and the misclassified list.
 5. **Runs.** History and side-by-side comparison.
-6. **Export.** Download `.semclf` plus a usage snippet.
+6. **Project.** Settings, project file, and the trained `.semclf` download plus a usage snippet.
 
 Libraries: React Router, Zustand (state), `idb-keyval` (IndexedDB), Recharts (charts),
 React Flow (tree view), Tailwind (styling).
@@ -225,7 +225,7 @@ if r.escalated:
 | **2. Dataset** ✅ | synthetic support-bot dataset (~30–50 per leaf, separate test set incl. hard/ambiguous cases) | loads in core; baseline metrics recorded in README |
 | **3. API** ✅ | FastAPI routes + embedding cache + static serving | all endpoints covered by tests with httpx |
 | **4. UI: core loop** ✅ | Tree, Examples, Playground with path flow | can build the tree, train, and test live in the browser |
-| **5. UI: evals** | Evals page, sweep charts, misclassified → fix loop, Runs | full eval story works end to end |
+| **5. UI: evals** ✅ | Evals page, sweep charts, misclassified → fix loop, Runs | full eval story works end to end |
 | **6. Containerize** | multi-stage Dockerfile (done early), docker-compose, GitHub Action that builds the image + runs tests | `docker compose up --build` serves the full app at localhost:8000 |
 | **7. Polish** | README with architecture diagram, results table, demo GIF, "what I learned" write-up | ready to link on resume |
 | **Later** | choose a host and deploy, API embedders (BYO key), comparing embedders in evals, OOD detection, active learning suggestions | optional |

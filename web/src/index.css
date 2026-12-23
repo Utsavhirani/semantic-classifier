@@ -17,6 +17,9 @@
   --color-route: #00745a;
   --color-exit: #bf2440;
   --color-sign: #ffcb2e;
+  /* Chart series, checked for colour-blind separation. */
+  --color-handled: #4a3aa7;
+  --color-accuracy: #00875f;
 }
 
 :root {

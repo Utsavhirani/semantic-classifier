@@ -30,3 +30,6 @@ export function layoutTree(project: Project): Placed[] {
   place([])
   return out
 }
+
+/** Space beside the threshold chart's plot. The slider below it uses the same insets. */
+export const CHART_INSET = { left: 44, right: 14 }

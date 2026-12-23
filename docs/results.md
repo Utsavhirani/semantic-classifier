@@ -1,0 +1,66 @@
+# Results in full
+
+The short version is in the [README](../README.md#results).
+
+Starter dataset: [`data/support_bot`](../data/support_bot/README.md), with 455 training
+messages (35 per leaf, 13 leaves) and a separately written test set of 185 messages
+(130 ordinary + 55 hard cases tagged `mixed`, `typo`, `hinglish`, `short`, `indirect`,
+`borderline`). Reproduce with `python scripts/baselines.py data/support_bot`.
+
+## Raw accuracy, no escalation (185 test messages)
+
+| embedder | method | path acc | root acc | untagged | mixed | typo | hinglish | short | indirect | borderline |
+|---|---|---|---|---|---|---|---|---|---|---|
+| hashing:512 | centroid | 62.7% | 86.5% | 66.2% | 60.0% | 80.0% | 41.7% | 55.6% | 33.3% | 60.0% |
+| hashing:512 | knn | 78.4% | 92.4% | 83.1% | 90.0% | 80.0% | 58.3% | 44.4% | 55.6% | 80.0% |
+| hashing:512 | logreg | 75.7% | 87.0% | 82.3% | 90.0% | 80.0% | 33.3% | 55.6% | 33.3% | 80.0% |
+| local:BAAI/bge-small-en-v1.5 | centroid | 82.2% | 92.4% | 90.8% | 90.0% | 50.0% | 58.3% | 33.3% | 66.7% | 80.0% |
+| local:BAAI/bge-small-en-v1.5 | knn | 91.9% | 98.4% | 97.7% | 100.0% | 80.0% | 58.3% | 100.0% | 77.8% | 40.0% |
+| local:BAAI/bge-small-en-v1.5 | logreg | 87.0% | 95.7% | 95.4% | 100.0% | 50.0% | 50.0% | 66.7% | 77.8% | 60.0% |
+
+## Every method at the shipped threshold (0.88)
+
+| embedder | method | coverage | acc on kept | escalated (caught / wasted) | wrong (uncaught) | p50 latency |
+|---|---|---|---|---|---|---|
+| hashing:512 | centroid | 26.5% | 95.9% | 67 / 69 | 2 | 0.3 ms |
+| hashing:512 | knn | 61.1% | 93.8% | 33 / 39 | 7 | 0.5 ms |
+| hashing:512 | logreg | 16.8% | 100.0% | 45 / 109 | 0 | 0.3 ms |
+| local:BAAI/bge-small-en-v1.5 | centroid | 3.2% | 100.0% | 33 / 146 | 0 | 10.6 ms |
+| local:BAAI/bge-small-en-v1.5 | knn | 75.7% | 100.0% | 15 / 30 | 0 | 10.5 ms |
+| local:BAAI/bge-small-en-v1.5 | logreg | 41.6% | 100.0% | 24 / 84 | 0 | 11.6 ms |
+
+## Threshold tuned on a validation split (target 97.0% accuracy on kept)
+
+| embedder | method | threshold | validation coverage / acc | test coverage | test acc on kept | LLM calls per 1k |
+|---|---|---|---|---|---|---|
+| hashing:512 | centroid | 0.92 | 19.8% / 94.4% | 23.2% | 95.3% | 768 |
+| hashing:512 | knn | 0.98 | 22.0% / 95.0% | 41.6% | 100.0% | 584 |
+| hashing:512 | logreg | 0.88 | 17.6% / 100.0% | 16.8% | 100.0% | 832 |
+| local:BAAI/bge-small-en-v1.5 | centroid | 0.46 | 84.6% / 97.4% | 75.7% | 92.9% | 243 |
+| local:BAAI/bge-small-en-v1.5 | knn | 0.88 | 65.9% / 98.3% | 75.7% | 100.0% | 243 |
+| local:BAAI/bge-small-en-v1.5 | logreg | 0.50 | 90.1% / 97.6% | 87.6% | 93.8% | 124 |
+
+## Findings
+
+- **Shipped config: kNN on `bge-small`, threshold 0.88 at every block.** It answers
+  75.7% of test messages with **no uncaught errors**. The other 24% (243 LLM calls per 1k
+  messages) would escalate: 15 of those were real mistakes caught by the threshold and 30
+  were already right (wasted calls).
+- **Semantic beats lexical**, but less than you might expect on ordinary paraphrases. The
+  hashing baseline reaches 78% raw path accuracy against 92% for `bge-small` with kNN.
+  The gap is largest on `indirect` and `short` messages.
+- **Confidence is not comparable across methods.** kNN probabilities are high, centroid
+  probabilities are spread out. At the same 0.88 threshold, kNN keeps 76% of messages and
+  centroid keeps 3%. Thresholds have to be tuned per method (and ideally per block).
+- **Tune on validation, not test, and make validation look like real traffic.** Thresholds
+  tuned on a split of the training data hit 97% on that split, but centroid and logreg
+  then reached only about 93–94% on the harder test set. The validation data was easier
+  than the traffic the classifier will really see.
+- **Where it struggles:** `hinglish` (the model is English-only), `typo` and `borderline`
+  messages. On the shipped config these are mostly *escalated* rather than misclassified,
+  which is the behaviour you want.
+- **Block quality differs.** `insignificant` (greeting / thanks / acknowledgement /
+  small talk) is the weakest block (84% accuracy, 30% escalated). Its mistakes are cheap
+  (a canned reply), so it can take a lower threshold than `significant/billing`.
+- **Latency:** about 10 ms per message on CPU for `bge-small`, versus hundreds of milliseconds or more
+  for an LLM call.

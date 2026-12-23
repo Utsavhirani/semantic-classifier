@@ -59,7 +59,10 @@ ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     FASTEMBED_CACHE_PATH=/models \
     SEMCLF_EMBED_MODEL=${EMBED_MODEL} \
+    SEMCLF_LOCAL_MODELS=${EMBED_MODEL} \
     SEMCLF_STATIC_DIR=/app/static \
+    SEMCLF_SAMPLE_DIR=/app/data/support_bot \
+    SEMCLF_PRELOAD=1 \
     PORT=8000
 
 # Run as a non-root user
@@ -70,6 +73,7 @@ COPY --from=py-build  /opt/venv  /opt/venv
 COPY --from=models    /models    /models
 COPY --from=web-build /web/dist  /app/static
 COPY api/app/ /app/app/
+COPY data/support_bot/ /app/data/support_bot/
 
 RUN chown -R app:app /app /models
 USER app

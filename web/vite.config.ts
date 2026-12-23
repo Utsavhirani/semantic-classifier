@@ -1,14 +1,16 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// Dev: the UI runs on :5173 and forwards /api to the FastAPI server on :8000.
-// Prod (Docker): FastAPI serves the built files itself, so no proxy is needed.
+// Dev: the UI runs on :5173 and forwards /api to the FastAPI server (default :8010,
+// override with SEMCLF_API_URL). Prod (Docker): FastAPI serves the built files itself.
+const apiUrl = process.env.SEMCLF_API_URL ?? 'http://127.0.0.1:8010'
+
 export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
     proxy: {
-      '/api': 'http://127.0.0.1:8000',
+      '/api': apiUrl,
     },
   },
 })

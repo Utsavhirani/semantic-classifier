@@ -25,11 +25,11 @@ npm --prefix web install
 .venv/Scripts/pre-commit install
 
 # run (two terminals)
-cd api && ../.venv/Scripts/uvicorn app.main:app --reload --port 8000
+cd api && ../.venv/Scripts/uvicorn app.main:app --reload --port 8010
 npm --prefix web run dev                                # http://localhost:5173
 ```
 
-The Vite dev server forwards `/api` to `localhost:8000`.
+The Vite dev server forwards `/api` to `localhost:8010` (set `SEMCLF_API_URL` to change it).
 
 ## Core library (`semclf`)
 
@@ -56,6 +56,26 @@ python -m semclf predict out.semclf "my card got billed two times"
 
 Embedders: `local` (fastembed, default `BAAI/bge-small-en-v1.5`), `hashing` (offline,
 lexical baseline), `openai` (bring your own key, `pip install ./core[openai]`).
+
+## HTTP API
+
+Interactive docs at http://localhost:8010/docs when the server runs. The server stores
+nothing: each request sends the project, and trained models are cached in memory by a
+hash of their training content (thresholds excluded, so threshold changes never retrain).
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/health`, `/api/embedders`, `/api/sample-project` | status, allowed embedders, starter project |
+| `POST /api/train` | train (or hit the cache) and return per-node stats |
+| `POST /api/predict` | path trace for one message: scores, thresholds, escalation, neighbours |
+| `POST /api/evaluate` | full eval report on a test set |
+| `POST /api/sweep` / `POST /api/tune` | threshold curve / recommended threshold from a validation split |
+| `POST /api/export` | download a `.semclf` file |
+
+Configuration (environment variables): `SEMCLF_EMBED_MODEL`, `SEMCLF_LOCAL_MODELS`
+(comma-separated allowlist), `SEMCLF_ALLOW_API_EMBEDDERS` (`1`/`0`), `SEMCLF_STATIC_DIR`,
+`SEMCLF_SAMPLE_DIR`, `SEMCLF_MAX_MODELS`, `SEMCLF_PRELOAD` (`1` loads the model at startup),
+`FASTEMBED_CACHE_PATH`.
 
 ## Baseline results
 
@@ -134,7 +154,7 @@ npm --prefix web run lint && npm --prefix web run build
 ## Docker (production-like run)
 
 ```bash
-docker compose up --build    # http://localhost:8000
+docker compose up --build    # http://localhost:8010  (SEMCLF_PORT=9000 to change)
 ```
 
 Multi-stage build: `web-build` (Node) → `py-build` (venv) → `models` (embedding model

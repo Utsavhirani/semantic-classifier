@@ -163,8 +163,28 @@ The starter dataset ships a separate hand-checked test set so the numbers are ho
 
 ## 5. API (FastAPI, stateless)
 
+Every request carries the whole project. The server trains on demand and keeps trained
+classifiers in an LRU cache keyed by a hash of everything that affects training
+(embedder, nodes without thresholds, examples). **Changing a threshold never retrains.**
+Embeddings are cached per model, so even a real retrain only embeds new texts.
+
 | Endpoint | Purpose |
 |---|---|
+| `GET  /api/health` | status, version, number of cached models (UI uses it to detect a cold start) |
+| `GET  /api/embedders` | embedders this server allows (local allowlist, hashing, API if enabled) |
+| `GET  /api/sample-project` | the starter support-bot project |
+| `POST /api/train` | project → model id, cache hit or not, train time, per-node example counts |
+| `POST /api/predict` | project + text (+ threshold overrides) → path trace with scores and neighbours |
+| `POST /api/evaluate` | project (+ test set, or the project's, or a split) → full eval report |
+| `POST /api/sweep` | one node or all nodes → threshold vs coverage/accuracy curve |
+| `POST /api/tune` | recommend a threshold from a validation split of the *training* data |
+| `POST /api/export` | → `.semclf` file download with the chosen thresholds |
+
+Errors come back as `{"detail": {"message", "problems": [...]}}`. Guardrails: local models
+are allowlisted (no surprise downloads), API keys arrive per request in `X-Embedder-Key`
+and are never stored, and request sizes are capped.
+
+---|---|
 | `GET  /api/health` | used by the UI to detect a cold start |
 | `GET  /api/models` | available embedders (local list, plus API if a key is provided) |
 | `POST /api/train` | project → trained artifact (centroids/logreg weights per block) + train stats |
@@ -214,7 +234,7 @@ if r.escalated:
 | **0. Setup** ✅ | git repo, folder structure, Python venv, Vite app, pre-commit (ruff, prettier) | `pytest` and `npm run dev` both run |
 | **1. Core library** ✅ | embedders, 3 methods, block, tree, evaluate, save/load | unit tests pass; a CLI script trains and evaluates the starter data and prints metrics |
 | **2. Dataset** ✅ | synthetic support-bot dataset (~30–50 per leaf, separate test set incl. hard/ambiguous cases) | loads in core; baseline metrics recorded in README |
-| **3. API** | FastAPI routes + embedding cache + static serving | all endpoints covered by tests with httpx |
+| **3. API** ✅ | FastAPI routes + embedding cache + static serving | all endpoints covered by tests with httpx |
 | **4. UI: core loop** | Tree, Examples, Playground with path flow | can build the tree, train, and test live in the browser |
 | **5. UI: evals** | Evals page, sweep charts, misclassified → fix loop, Runs | full eval story works end to end |
 | **6. Containerize** | multi-stage Dockerfile (done early), docker-compose, GitHub Action that builds the image + runs tests | `docker compose up --build` serves the full app at localhost:8000 |

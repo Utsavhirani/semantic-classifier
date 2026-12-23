@@ -42,7 +42,7 @@ export function StopPanel({ path, onMove }: { path: Path; onMove: (path: Path) =
 
   return (
     <section className="sheet space-y-5" aria-label={`Settings for ${name}`}>
-      {path.length ? <Rename path={path} onMove={onMove} /> : <h2 className="sign">Message</h2>}
+      {path.length ? <Rename path={path} onMove={onMove} /> : <h2 className="title">Message</h2>}
       {!path.length && (
         <p className="text-quiet">Every message starts here and is sorted into the first labels.</p>
       )}
@@ -51,10 +51,10 @@ export function StopPanel({ path, onMove }: { path: Path; onMove: (path: Path) =
         <div className="border-t border-line pt-4">
           <button
             type="button"
-            className="btn text-exit"
+            className="btn btn-danger"
             disabled={!canRemoveLabel(project, path)}
             onClick={() => {
-              edit(`Remove ${name}`, (p) => removeLabel(p, path))
+              edit(`Remove ${name}`, (p) => removeLabel(p, path), { toast: `Removed ${name}` })
               onMove(path.slice(0, -1))
             }}
           >
@@ -116,7 +116,7 @@ function LeafSettings({ path, count }: { path: Path; count: number }) {
       <p>
         {count} training {count === 1 ? 'message' : 'messages'}.{' '}
         {count < MIN_EXAMPLES && (
-          <span className="text-exit">Add at least {MIN_EXAMPLES} for dependable results. </span>
+          <span className="text-danger">Add at least {MIN_EXAMPLES} for dependable results. </span>
         )}
         <Link className="underline underline-offset-4" to={`/examples?label=${nodeId(path)}`}>
           View messages
@@ -168,7 +168,7 @@ function BlockSettings({ path }: { path: Path }) {
       <div className="space-y-2">
         <ThresholdSlider path={path} />
         <p className="text-sm text-quiet">
-          Below this confidence, the message leaves the line and would go to the LLM.
+          Below this confidence, the message would go to the LLM.
         </p>
         {/* Remount on edits that make an old suggestion stale. */}
         <Suggest key={`${node.method}:${node.confidence}:${project.examples.length}`} path={path} />
@@ -228,7 +228,11 @@ function BlockSettings({ path }: { path: Path }) {
         <button
           type="button"
           className="btn"
-          onClick={() => edit('Turn block into one label', (p) => mergeBlock(p, path))}
+          onClick={() =>
+            edit('Turn block into one label', (p) => mergeBlock(p, path), {
+              toast: 'Turned into one label. Its messages were kept.',
+            })
+          }
         >
           Turn into one label, keep messages
         </button>
@@ -264,7 +268,7 @@ function Suggest({ path }: { path: Path }) {
         {busy ? 'Testing thresholds…' : 'Suggest a threshold'}
       </button>
       {result && (
-        <div role="status" className="space-y-2 rounded bg-ground p-3 text-sm">
+        <div role="status" className="space-y-2 rounded bg-side p-3 text-sm">
           <p>
             {!result.reached_target && `No threshold here reaches ${percent(TARGET)} accuracy. `}
             {result.reached_target && result.threshold === 0

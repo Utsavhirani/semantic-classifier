@@ -13,8 +13,8 @@ import type { SweepPoint } from '../api/types'
 import { percent } from '../lib/format'
 import { CHART_INSET as INSET } from '../lib/layout'
 
-const HANDLED = 'var(--color-handled)'
-const ACCURACY = 'var(--color-accuracy)'
+const HANDLED = 'var(--handled)'
+const ACCURACY = 'var(--accuracy)'
 const SERIES = [
   { key: 'coverage', name: 'Handled without the LLM', color: HANDLED },
   { key: 'accuracy_on_handled', name: 'Right, of those handled', color: ACCURACY },
@@ -30,7 +30,7 @@ function Tip({
   const p = payload?.[0]?.payload
   if (!active || !p) return null
   return (
-    <div className="rounded border border-line bg-white px-3 py-2 text-sm shadow">
+    <div className="rounded-lg border border-line bg-raised px-3 py-2 text-sm shadow-float">
       <p className="font-medium">Threshold {p.threshold.toFixed(2)}</p>
       {SERIES.map((s) => (
         <p key={s.key} className="flex items-center gap-2">
@@ -79,15 +79,15 @@ export function SweepChart({
       >
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={points} margin={{ top: 8, right: INSET.right, bottom: 0, left: 0 }}>
-            <CartesianGrid vertical={false} stroke="var(--color-ground)" />
+            <CartesianGrid vertical={false} stroke="var(--line)" />
             <XAxis
               dataKey="threshold"
               type="number"
               domain={[0, 1]}
               ticks={ticks}
               tickLine={false}
-              stroke="var(--color-line)"
-              tick={{ fill: 'var(--color-quiet)', fontSize: 13 }}
+              stroke="var(--edge)"
+              tick={{ fill: 'var(--quiet)', fontSize: 13 }}
             />
             <YAxis
               width={INSET.left}
@@ -96,11 +96,11 @@ export function SweepChart({
               tickFormatter={(v: number) => percent(v, 0)}
               tickLine={false}
               axisLine={false}
-              tick={{ fill: 'var(--color-quiet)', fontSize: 13 }}
+              tick={{ fill: 'var(--quiet)', fontSize: 13 }}
             />
             <Tooltip content={Tip} isAnimationActive={false} />
             {threshold !== null && (
-              <ReferenceLine x={threshold} stroke="var(--color-ink)" strokeWidth={2} />
+              <ReferenceLine x={threshold} stroke="var(--ink)" strokeWidth={2} />
             )}
             {SERIES.map((s) => (
               <Line
@@ -110,7 +110,7 @@ export function SweepChart({
                 stroke={s.color}
                 strokeWidth={2}
                 dot={false}
-                activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2 }}
+                activeDot={{ r: 5, stroke: 'var(--raised)', strokeWidth: 2 }}
                 isAnimationActive={false}
               />
             ))}

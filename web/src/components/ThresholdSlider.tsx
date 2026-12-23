@@ -1,6 +1,7 @@
 import type { Path } from '../api/types'
 import { findNode, nodeId, updateNode } from '../lib/tree'
 import { useStore } from '../store/project'
+import { Slider } from './ui'
 
 export function ThresholdSlider({ path }: { path: Path }) {
   const project = useStore((s) => s.project)!
@@ -12,19 +13,12 @@ export function ThresholdSlider({ path }: { path: Path }) {
       <span className="flex justify-between font-medium">
         Threshold <output className="tabular-nums">{node.threshold.toFixed(2)}</output>
       </span>
-      <input
-        type="range"
-        className="w-full"
-        min={0}
-        max={1}
-        step={0.01}
+      <Slider
         value={node.threshold}
-        onChange={(e) =>
-          edit(
-            'Change threshold',
-            (p) => updateNode(p, path, { threshold: Number(e.target.value) }),
-            `threshold:${nodeId(path)}`,
-          )
+        onValue={(threshold) =>
+          edit('Change threshold', (p) => updateNode(p, path, { threshold }), {
+            merge: `threshold:${nodeId(path)}`,
+          })
         }
       />
     </label>

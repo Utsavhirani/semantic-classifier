@@ -5,7 +5,7 @@ import type { EvalReport, Project, TestSource } from '../api/types'
 import { Confusion } from '../components/Confusion'
 import { ResultList } from '../components/ResultList'
 import { SweepChart } from '../components/SweepChart'
-import { ProblemNote } from '../components/ui'
+import { ProblemNote, Slider } from '../components/ui'
 import { money, percent } from '../lib/format'
 import { CHART_INSET as INSET } from '../lib/layout'
 import { describeSettings, makeRun } from '../lib/runs'
@@ -37,32 +37,34 @@ function Evals({ project }: { project: Project }) {
   const markTrained = useStore((s) => s.markTrained)
   const [node, setNode] = useState<string | null>(null)
   const dataKey = useMemo(() => trainingKey(project) + JSON.stringify(project.test_set), [project])
-  const { data, error, stale } = useKeyed(dataKey + thresholdKey(project), async (signal) => {
-    const response = await api.evaluate(project, 0, signal)
-    return { response, project }
-  })
+  const { data, error, stale, retry } = useKeyed(
+    dataKey + thresholdKey(project),
+    async (signal) => {
+      const response = await api.evaluate(project, 0, signal)
+      return { response, project }
+    },
+  )
   useEffect(() => {
     // With an automatic split, the server trained on part of the messages only.
     if (data && data.response.test_source !== 'split') markTrained(data.project)
   }, [data, markTrained])
 
-  if (error) return <ProblemNote problem={error} />
-  if (!data)
-    return <p className="text-quiet">Training and testing. The first run takes a few seconds.</p>
+  if (error) return <ProblemNote problem={error} onRetry={retry} />
+  if (!data) return <Loading />
   const { report, test_source } = data.response
   const selected = node && project.nodes.some((n) => nodeId(n.path) === node) ? node : null
   const blockReport = report.per_node[selected ?? ROOT_ID]
 
   return (
-    <div className={`space-y-5 transition-opacity ${stale ? 'opacity-70' : ''}`} aria-busy={stale}>
+    <div className={`space-y-10 transition-opacity ${stale ? 'opacity-70' : ''}`} aria-busy={stale}>
       <Summary report={report} source={test_source} stale={stale} />
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div className="grid gap-x-12 gap-y-10 xl:grid-cols-2">
         <Blocks project={project} report={report} selected={selected} onSelect={setNode} />
         <Sweep project={project} node={selected} dataKey={dataKey} />
       </div>
-      <div className="grid gap-5 xl:grid-cols-2">
-        <section className="sheet space-y-3">
-          <h2 className="sign">Mix-ups in {blockName(selected ?? ROOT_ID).toLowerCase()}</h2>
+      <div className="grid gap-x-12 gap-y-10 xl:grid-cols-2">
+        <section className="min-w-0 space-y-3">
+          <h2 className="title">Mix-ups in {blockName(selected ?? ROOT_ID).toLowerCase()}</h2>
           {blockReport ? (
             <Confusion report={blockReport} />
           ) : (
@@ -92,78 +94,105 @@ function Summary({
   stale: boolean
 }) {
   const e = report.end_to_end
-  const [cost, setCost] = useState(() => {
-    const saved = Number(localStorage.getItem('semclf-cost') ?? NaN)
-    return Number.isFinite(saved) && saved >= 0 ? saved : 0.002
-  })
-  const perMillion = e.escalation_rate * 1e6 * cost
-  const parts = [
-    { name: 'right', n: e.correct, className: 'bg-route' },
-    { name: 'to the LLM', n: e.escalated, className: 'bg-exit' },
-    { name: 'wrong', n: e.wrong, className: 'bg-ink' },
+  const [cost, setCost] = useState(readCost)
+  const figures = [
+    { name: 'Right', value: `${e.correct}`, note: 'answered by the classifier' },
+    {
+      name: 'To the LLM',
+      value: `${e.escalated}`,
+      note: e.escalated
+        ? `${e.escalated_would_be_wrong} would have been mistakes`
+        : 'nothing was escalated',
+    },
+    { name: 'Wrong', value: `${e.wrong}`, note: 'mistakes that got through', bad: e.wrong > 0 },
   ]
   return (
-    <section className="sheet space-y-5">
+    <section>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="font-sign text-4xl leading-tight font-semibold">
+          <h1 className="headline">
             Handles {percent(e.coverage)} without the LLM
-            {e.accuracy_on_handled !== null && `, ${percent(e.accuracy_on_handled)} of it right`}
-          </h2>
-          <p className="text-quiet">
+            {e.accuracy_on_handled !== null &&
+              (e.wrong === 0
+                ? ', all of it right'
+                : `, ${percent(e.accuracy_on_handled)} of it right`)}
+          </h1>
+          <p className="mt-1.5 text-quiet">
             Tested on {e.n} messages from {SOURCE[source]}.
           </p>
         </div>
         <SaveRun disabled={stale} />
       </div>
-
-      <div>
-        <div className="flex h-9 gap-0.5" aria-hidden>
-          {parts.map(
-            (p) => p.n > 0 && <div key={p.name} className={p.className} style={{ flex: p.n }} />,
-          )}
+      <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-[14px] border border-line bg-line lg:grid-cols-4">
+        {figures.map((f) => (
+          <div key={f.name} className="bg-raised px-5 py-4">
+            <dt className="font-medium">{f.name}</dt>
+            <dd>
+              <span
+                className={`block text-3xl leading-tight font-semibold tracking-tight tabular-nums ${f.bad ? 'text-danger' : ''}`}
+              >
+                {f.value}
+              </span>
+              <span className="text-sm text-quiet">{f.note}</span>
+            </dd>
+          </div>
+        ))}
+        <div className="bg-raised px-5 py-4">
+          <dt className="font-medium">Cost per million</dt>
+          <dd>
+            <span className="block text-3xl leading-tight font-semibold tracking-tight tabular-nums">
+              {money(e.escalation_rate * 1e6 * cost)}
+            </span>
+            <label className="flex flex-wrap items-center gap-x-1 text-sm text-quiet">
+              not {money(cost * 1e6)}, at $
+              <input
+                aria-label="Cost of one LLM call in dollars"
+                type="number"
+                min={0}
+                step={0.001}
+                defaultValue={cost}
+                className="field min-h-7! w-18! px-1.5! py-0! text-sm!"
+                onChange={(ev) => {
+                  const value = ev.target.valueAsNumber
+                  if (!Number.isFinite(value) || value < 0) return
+                  setCost(value)
+                  try {
+                    localStorage.setItem('semclf-cost', String(value))
+                  } catch {
+                    // Only a convenience, so a refused write is fine.
+                  }
+                }}
+              />
+              a call
+            </label>
+          </dd>
         </div>
-        <ul className="mt-2 flex flex-wrap gap-x-6">
-          {parts.map((p) => (
-            <li key={p.name} className="flex items-center gap-2">
-              <span className={`size-3 ${p.className}`} />
-              <strong className="font-semibold tabular-nums">{p.n}</strong> {p.name}
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <div className="grid gap-x-10 gap-y-3 border-t border-line pt-4 md:grid-cols-2">
-        <p>
-          {e.escalated === 0
-            ? 'Nothing was sent to the LLM.'
-            : `Of the ${e.escalated} sent to the LLM, ${e.escalated_would_be_wrong} would have been mistakes. The other ${e.escalated_would_be_correct} were right, just not sure enough.`}
-        </p>
-        <p>
-          At{' '}
-          <label>
-            $
-            <input
-              aria-label="Cost of one LLM call in dollars"
-              type="number"
-              min={0}
-              step={0.001}
-              defaultValue={cost}
-              className="field mx-1 inline-block w-24!"
-              onChange={(ev) => {
-                const v = ev.target.valueAsNumber
-                if (!Number.isFinite(v) || v < 0) return
-                setCost(v)
-                localStorage.setItem('semclf-cost', String(v))
-              }}
-            />
-          </label>
-          per LLM call, a million messages would cost{' '}
-          <strong className="font-semibold">{money(perMillion)}</strong> instead of{' '}
-          {money(cost * 1e6)}.
-        </p>
-      </div>
+      </dl>
     </section>
+  )
+}
+
+function readCost() {
+  try {
+    const saved = Number(localStorage.getItem('semclf-cost') ?? NaN)
+    if (Number.isFinite(saved) && saved >= 0) return saved
+  } catch {
+    // Fall through to the default.
+  }
+  return 0.002
+}
+
+function Loading() {
+  return (
+    <div role="status" className="space-y-6">
+      <p className="text-quiet">Training and testing. The first run takes a few seconds.</p>
+      <div className="skeleton h-9 max-w-xl" />
+      <div className="skeleton h-28" />
+      <div className="grid gap-8 xl:grid-cols-2">
+        <div className="skeleton h-72" />
+        <div className="skeleton h-72" />
+      </div>
+    </div>
   )
 }
 
@@ -209,7 +238,7 @@ function SaveRun({ disabled }: { disabled: boolean }) {
         {busy ? 'Saving run…' : saved === project ? 'Run saved' : 'Save this run'}
       </button>
       {count > 0 && (
-        <Link className="ml-3 underline underline-offset-4" to="/runs">
+        <Link className="link ml-3" to="/runs">
           Compare runs ({count})
         </Link>
       )}
@@ -232,12 +261,12 @@ function Blocks({
   const e = report.end_to_end
   const cell = 'py-1.5 pl-3 text-right tabular-nums'
   const row = (id: string | null, cells: (string | number)[]) => (
-    <tr key={id ?? 'all'} className={`border-t border-line ${selected === id ? 'bg-sign' : ''}`}>
+    <tr key={id ?? 'all'} className={`border-t border-line ${selected === id ? 'bg-soft' : ''}`}>
       <th scope="row" className="text-left font-medium">
         <button
           type="button"
           aria-pressed={selected === id}
-          className="w-full px-2 py-1.5 text-left underline decoration-line underline-offset-4 hover:decoration-ink"
+          className="w-full px-2 py-1.5 text-left underline decoration-edge/50 underline-offset-4 hover:decoration-ink"
           onClick={() => onSelect(id)}
         >
           {id === null ? 'Whole tree' : blockName(id)}
@@ -251,8 +280,8 @@ function Blocks({
     </tr>
   )
   return (
-    <section className="sheet space-y-3">
-      <h2 className="sign">Blocks</h2>
+    <section className="min-w-0 space-y-3">
+      <h2 className="title">Blocks</h2>
       <div className="overflow-x-auto">
         <table className="w-full">
           <thead>
@@ -331,13 +360,13 @@ function Sweep({
         ...p,
         nodes: p.nodes.map((n) => (!node || nodeId(n.path) === node ? { ...n, threshold } : n)),
       }),
-      `sweep:${node}`,
+      { merge: `sweep:${node}` },
     )
   const name = node ? blockName(node) : 'every block'
 
   return (
-    <section className="sheet space-y-3">
-      <h2 className="sign">Threshold for {name.toLowerCase()}</h2>
+    <section className="min-w-0 space-y-3">
+      <h2 className="title">Threshold for {name.toLowerCase()}</h2>
       {error && <ProblemNote problem={error} />}
       {data && data.node === node ? (
         <SweepChart points={data.points} threshold={value} onPick={change} />
@@ -345,31 +374,26 @@ function Sweep({
         !error && <p className="h-64 text-quiet">Trying every threshold…</p>
       )}
       <label className="block">
-        <input
-          type="range"
+        <Slider
           aria-label={`Threshold for ${name}`}
-          className="block w-full"
           style={{
-            // Half a thumb (8px) wider than the plot on each side, so values line up.
-            marginLeft: INSET.left - 8,
-            width: `calc(100% - ${INSET.left + INSET.right - 16}px)`,
+            // Half a thumb (9px) wider than the plot on each side, so values line up.
+            marginLeft: INSET.left - 9,
+            width: `calc(100% - ${INSET.left + INSET.right - 18}px)`,
           }}
-          min={0}
-          max={1}
-          step={0.01}
           value={value ?? 0.5}
-          onChange={(e) => change(Number(e.target.value))}
+          onValue={change}
         />
         <span className="font-medium">
           {value === null
             ? 'Blocks have different thresholds. Moving this sets them all.'
-            : `Threshold ${value.toFixed(2)}`}
+            : `Threshold ${value.toFixed(2)}. Drag the line or the slider.`}
         </span>
       </label>
       <p className="text-sm text-quiet">
         Whole-tree results on the test messages. Picking the best-looking point here fits the
         threshold to them, so real traffic may do worse. “Suggest a threshold” on the{' '}
-        <Link className="underline" to="/tree">
+        <Link className="link" to="/tree">
           Tree page
         </Link>{' '}
         uses training messages instead.
@@ -382,8 +406,8 @@ function Kinds({ report }: { report: EvalReport }) {
   const tags = Object.entries(report.by_tag).sort((a, b) => b[1].n - a[1].n)
   if (tags.length < 2)
     return (
-      <section className="sheet">
-        <h2 className="sign">Kinds of message</h2>
+      <section className="min-w-0">
+        <h2 className="title">Kinds of message</h2>
         <p className="mt-2 text-quiet">
           Tag test messages (typo, sarcasm, another language) by importing JSONL with a “tags” list,
           and this shows which kinds are hardest.
@@ -391,8 +415,8 @@ function Kinds({ report }: { report: EvalReport }) {
       </section>
     )
   return (
-    <section className="sheet space-y-3">
-      <h2 className="sign">Kinds of message</h2>
+    <section className="min-w-0 space-y-3">
+      <h2 className="title">Kinds of message</h2>
       <table className="w-full">
         <thead>
           <tr className="text-right text-sm text-quiet">
@@ -401,12 +425,15 @@ function Kinds({ report }: { report: EvalReport }) {
             </th>
             <th scope="col" className="w-2/5" />
             <th scope="col" className="pl-3 font-medium">
+              <span aria-hidden className="mr-1.5 inline-block size-2 rounded-full bg-handled" />
               Right
             </th>
             <th scope="col" className="pl-3 font-medium">
+              <span aria-hidden className="mr-1.5 inline-block size-2 rounded-full bg-edge" />
               To LLM
             </th>
             <th scope="col" className="pl-3 font-medium">
+              <span aria-hidden className="mr-1.5 inline-block size-2 rounded-full bg-danger" />
               Wrong
             </th>
           </tr>
@@ -418,10 +445,10 @@ function Kinds({ report }: { report: EvalReport }) {
                 {tag === 'untagged' ? 'no tag' : pretty(tag)}
               </th>
               <td className="px-3">
-                <div className="flex h-3 gap-0.5" aria-hidden>
-                  {t.correct > 0 && <div className="bg-route" style={{ flex: t.correct }} />}
-                  {t.escalated > 0 && <div className="bg-exit" style={{ flex: t.escalated }} />}
-                  {t.wrong > 0 && <div className="bg-ink" style={{ flex: t.wrong }} />}
+                <div className="flex h-2 gap-0.5 overflow-hidden rounded-full" aria-hidden>
+                  {t.correct > 0 && <div className="bg-handled" style={{ flex: t.correct }} />}
+                  {t.escalated > 0 && <div className="bg-edge" style={{ flex: t.escalated }} />}
+                  {t.wrong > 0 && <div className="bg-danger" style={{ flex: t.wrong }} />}
                 </div>
               </td>
               <td>{t.correct}</td>

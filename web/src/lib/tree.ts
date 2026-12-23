@@ -188,12 +188,21 @@ export function parseProject(text: string): Project {
     const path = n?.path ?? []
     if (!n || !strings(path) || !strings(n.labels) || n.labels.length < 2)
       throw new Error(`Block ${i + 1} needs a path and at least two labels.`)
+    const method = n.method ?? 'centroid'
+    const threshold = n.threshold ?? 0.5
+    const confidence = n.confidence ?? 'prob'
+    if (!['centroid', 'knn', 'logreg'].includes(method))
+      throw new Error(`Block ${i + 1} uses an unknown method: ${String(method)}`)
+    if (typeof threshold !== 'number' || !(threshold >= 0 && threshold <= 1))
+      throw new Error(`Block ${i + 1} needs a threshold between 0 and 1.`)
+    if (!['prob', 'margin'].includes(confidence))
+      throw new Error(`Block ${i + 1} uses an unknown confidence: ${String(confidence)}`)
     return {
       path,
       labels: n.labels,
-      method: n.method ?? 'centroid',
-      threshold: n.threshold ?? 0.5,
-      confidence: n.confidence ?? 'prob',
+      method,
+      threshold,
+      confidence,
       params: n.params ?? {},
     }
   })
@@ -208,7 +217,10 @@ export function parseProject(text: string): Project {
   }
   const project: Project = {
     name: typeof raw.name === 'string' ? raw.name : 'untitled',
-    embedder: raw.embedder ?? blankProject().embedder,
+    embedder:
+      typeof raw.embedder?.kind === 'string' && typeof raw.embedder.model === 'string'
+        ? { kind: raw.embedder.kind, model: raw.embedder.model }
+        : blankProject().embedder,
     nodes,
     examples: [],
     test_set: [],

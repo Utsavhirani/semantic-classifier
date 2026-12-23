@@ -5,7 +5,7 @@ import { correctLabel, moveToTraining } from '../lib/fixing'
 import { leafPaths, prettyPath, pretty, ROOT_ID, samePath, trainingKey } from '../lib/tree'
 import { useKeyed } from '../lib/useKeyed'
 import { useStore } from '../store/project'
-import { LeafSelect, ProblemNote } from './ui'
+import { Chevron, LeafSelect, ProblemNote } from './ui'
 
 const PAGE = 25
 const wouldBeRight = (i: EvalItem) => samePath(i.best_guess, i.gold)
@@ -46,26 +46,26 @@ export function ResultList({ report, source }: { report: EvalReport; source: Tes
     groups.find((g) => g.id === picked) ?? groups.find((g) => g.items.length) ?? groups[0]
 
   return (
-    <section className="sheet">
-      <h2 className="sign">Messages</h2>
+    <section>
+      <h2 className="title">Messages</h2>
       <div className="my-3 flex flex-wrap gap-2" role="group" aria-label="Filter messages">
         {groups.map((g) => (
           <button
             key={g.id}
             type="button"
             aria-pressed={g.id === group.id}
-            className={`btn ${g.id === group.id ? 'bg-sign! ring-ink!' : ''}`}
+            className="chip"
             onClick={() => {
               setPicked(g.id)
               setLimit(PAGE)
             }}
           >
-            {g.name} <span className="ml-1.5 tabular-nums">{g.items.length}</span>
+            {g.name} <span className="tabular-nums">{g.items.length}</span>
           </button>
         ))}
       </div>
       {group.items.length === 0 && <p className="text-quiet">{group.empty}</p>}
-      <ul className="divide-y divide-line">
+      <ul className="divide-y divide-line border-t border-line">
         {group.items.slice(0, limit).map((item) => (
           <Result key={`${item.text}|${item.gold.join('/')}`} item={item} source={source} />
         ))}
@@ -80,25 +80,60 @@ export function ResultList({ report, source }: { report: EvalReport; source: Tes
 }
 
 function Result({ item, source }: { item: EvalItem; source: TestSource }) {
+  const edit = useStore((s) => s.edit)
   const [open, setOpen] = useState(false)
   const right = wouldBeRight(item)
   return (
     <li>
-      <details onToggle={(e) => setOpen(e.currentTarget.open)}>
-        <summary className="py-2">
-          <span className="font-medium">{item.text}</span>
-          <span className="ml-3 text-sm text-quiet">
-            {right
-              ? prettyPath(item.gold)
-              : `should be ${prettyPath(item.gold)}, guessed ${prettyPath(item.best_guess)}`}
-            {item.tags.length > 0 && ` (${item.tags.join(', ')})`}
+      <div className="flex items-center gap-3 py-1.5">
+        <button
+          type="button"
+          aria-expanded={open}
+          className="group flex min-h-10 min-w-0 flex-1 items-start gap-2 py-1.5 text-left"
+          onClick={() => setOpen(!open)}
+        >
+          <span className="pt-0.5">
+            <Chevron open={open} />
           </span>
-        </summary>
-        {open && <Explain item={item} source={source} />}
-      </details>
+          <span className="grid min-w-0 flex-1 gap-x-4 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)]">
+            <span className="min-w-0 font-semibold break-words group-hover:underline">
+              {item.text}
+              {item.tags.length > 0 && (
+                <span className="ml-2 text-sm font-normal text-quiet">{item.tags.join(', ')}</span>
+              )}
+            </span>
+            <span className={right ? 'md:col-span-2' : ''}>
+              <span className="text-quiet">{right ? 'is' : 'should be'}</span>{' '}
+              {pretty(item.gold[item.gold.length - 1])}
+            </span>
+            {!right && (
+              <span>
+                <span className="text-quiet">guessed</span>{' '}
+                {pretty(item.best_guess[item.best_guess.length - 1])}
+              </span>
+            )}
+          </span>
+        </button>
+        {source === 'project' && item.status !== 'correct' && (
+          <button
+            type="button"
+            className="btn max-sm:hidden"
+            aria-label={`Move “${item.text}” to training`}
+            onClick={() => moveItem(edit, item)}
+          >
+            Move to training
+          </button>
+        )}
+      </div>
+      {open && <Explain item={item} source={source} />}
     </li>
   )
 }
+
+const moveItem = (edit: ReturnType<typeof useStore.getState>['edit'], item: EvalItem) =>
+  edit('Move test message to training', (p) => moveToTraining(p, item), {
+    toast: 'Moved to training and out of the test set',
+  })
 
 function Explain({ item, source }: { item: EvalItem; source: TestSource }) {
   const project = useStore((s) => s.project)!
@@ -115,7 +150,7 @@ function Explain({ item, source }: { item: EvalItem; source: TestSource }) {
     step && (step.node_id === ROOT_ID ? 'the first block' : pretty(step.node_id.split('/').pop()!))
 
   return (
-    <div className="mb-3 space-y-3 rounded bg-ground p-4">
+    <div className="mb-3 space-y-4 rounded-xl bg-side p-4">
       {error && <ProblemNote problem={error} />}
       {!step && !error && <p className="text-quiet">Finding the closest training messages…</p>}
       {step && neighbors && (
@@ -140,8 +175,8 @@ function Explain({ item, source }: { item: EvalItem; source: TestSource }) {
         {source === 'project' && (
           <button
             type="button"
-            className="btn"
-            onClick={() => edit('Move test message to training', (p) => moveToTraining(p, item))}
+            className={item.status === 'correct' ? 'btn' : 'btn sm:hidden'}
+            onClick={() => moveItem(edit, item)}
           >
             Move to training
           </button>
@@ -153,7 +188,11 @@ function Explain({ item, source }: { item: EvalItem; source: TestSource }) {
             label={`Right label for “${item.text}”`}
             leaves={leafPaths(project)}
             value={item.gold}
-            onChange={(path) => edit('Correct label', (p) => correctLabel(p, item, path))}
+            onChange={(path) =>
+              edit('Correct label', (p) => correctLabel(p, item, path), {
+                toast: `Label changed to ${prettyPath(path)}`,
+              })
+            }
           />
         </span>
       </div>

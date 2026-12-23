@@ -44,6 +44,8 @@ The Vite dev server forwards `/api` to `localhost:8010` (set `SEMCLF_API_URL` to
 
 The project lives in the browser (IndexedDB), so download a copy to back it up. Every
 change can be undone. Moving a threshold re-runs the current message without retraining.
+Training happens on its own when a message or an evaluation needs it. Light and dark themes follow the
+system until you pick one, and the app works on phones.
 Imports skip messages that are already in the other set, so test messages don't leak
 into training. Fixing a mistake on the Evals page *moves* the message from the test set to
 training for the same reason, and Runs flags runs that used different test messages.

@@ -38,13 +38,13 @@ export function Confusion({ report }: { report: NodeReport }) {
                     <td
                       key={c}
                       title={`${count} of ${total} “${pretty(label)}” messages were sorted as “${pretty(report.labels[c])}”`}
-                      className={`h-10 text-center tabular-nums ${r === c ? 'font-semibold' : ''} ${
-                        share > 0.5 ? 'text-white' : count ? '' : 'text-quiet'
+                      className={`h-10 rounded text-center tabular-nums ${r === c ? 'font-semibold' : ''} ${
+                        share > 0.8 ? 'text-on-accent' : count ? '' : 'text-quiet'
                       }`}
                       style={{
-                        background: `color-mix(in oklab, var(--color-handled) ${
+                        background: `color-mix(in oklab, var(--handled) ${
                           count ? 12 + share * 88 : 0
-                        }%, var(--color-ground))`,
+                        }%, var(--side))`,
                       }}
                     >
                       {count}

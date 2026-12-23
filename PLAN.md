@@ -59,7 +59,7 @@ The runtime image contains no Node, no build tools and no pip cache. Only the bu
 
 ### Design decisions that keep future hosting cheap and portable
 - **One container.** FastAPI serves the API under `/api` and the built React app at `/`. One URL, no CORS issues.
-- **Light embedding runtime.** Use **`fastembed`** (ONNX Runtime) instead of PyTorch. The image is around 300 MB instead of about 3 GB, startup is faster, and it runs well on CPU. Default model: `BAAI/bge-small-en-v1.5` (384-dim), baked into the image at build time.
+- **Light embedding runtime.** Use **`fastembed`** (ONNX Runtime) instead of PyTorch. Measured image: about 1.1 GB as Docker reports it (about 700 MB of content: Python deps 490 MB, model 65 MB), versus about 3 GB+ with PyTorch. The container starts in about 3 s and runs well on CPU. Possible later trim: replace scikit-learn and scipy (about 180 MB) with numpy code for logreg and metrics. Default model: `BAAI/bge-small-en-v1.5` (384-dim), baked into the image at build time.
 - **Stateless server.** The **browser owns the project** (stored in IndexedDB, with JSON import/export). Each request sends what it needs. The server only keeps an in-memory LRU cache of embeddings keyed by `(model, text-hash)`. This works on any host, including ones with ephemeral disks.
 - **API embeddings are bring-your-own-key.** The key is entered in the UI, sent per request, and never stored server-side.
 - **Config through env vars** (`PORT`, `SEMCLF_EMBED_MODEL`, `SEMCLF_STATIC_DIR`, `FASTEMBED_CACHE_PATH`), so moving hosts needs no code change.

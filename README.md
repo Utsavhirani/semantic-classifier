@@ -31,10 +31,37 @@ npm --prefix web run dev                                # http://localhost:5173
 
 The Vite dev server forwards `/api` to `localhost:8000`.
 
+## Core library (`semclf`)
+
+```python
+from semclf import HierarchicalClassifier, make_embedder, evaluate
+from semclf.data import load_project_dir
+
+project = load_project_dir("data/support_bot")  # tree.json + train.jsonl + test.jsonl
+clf = HierarchicalClassifier.train(project, make_embedder(project.embedder))
+report = evaluate(clf, project.test_set, cost_per_call=0.002)
+clf.save("support_bot.semclf")
+
+clf = HierarchicalClassifier.load("support_bot.semclf")
+pred = clf.predict("I was charged twice")
+pred.path, pred.escalated, pred.escalated_at, pred.trace
+```
+
+CLI:
+
+```bash
+python -m semclf eval data/support_bot --method logreg --sweep --latency 20 --save out.semclf
+python -m semclf predict out.semclf "my card got billed two times"
+```
+
+Embedders: `local` (fastembed, default `BAAI/bge-small-en-v1.5`), `hashing` (offline,
+lexical baseline), `openai` (bring your own key, `pip install ./core[openai]`).
+
 ## Checks
 
 ```bash
-.venv/Scripts/pytest
+.venv/Scripts/pytest                                    # fast suite (hashing embedder)
+RUN_SLOW=1 .venv/Scripts/pytest -k fastembed            # also test the real embedding model
 .venv/Scripts/ruff check . && .venv/Scripts/ruff format --check .
 npm --prefix web run lint && npm --prefix web run build
 ```

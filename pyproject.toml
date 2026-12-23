@@ -3,6 +3,7 @@
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["api"]
+markers = ["slow: downloads/runs the real embedding model (set RUN_SLOW=1)"]
 
 [tool.ruff]
 line-length = 100

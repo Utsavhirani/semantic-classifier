@@ -2,36 +2,111 @@
 
 [![CI](https://github.com/Utsavhirani/semantic-classifier/actions/workflows/ci.yml/badge.svg)](https://github.com/Utsavhirani/semantic-classifier/actions/workflows/ci.yml)
 
-Build, test and evaluate a hierarchical semantic classifier for a customer support bot,
-with simulated LLM escalation. See [PLAN.md](PLAN.md) for the full design.
+A support bot doesn't need an LLM to understand "thanks" or "where is my order". This project
+sorts customer messages with small local classifiers and only asks an LLM when they aren't sure.
+The workbench is where you build that classifier, watch how it decides, and measure what it saves.
 
-## Layout
+![A message is routed through the tree, an unsure one is sent to the LLM, then the threshold is changed on the Evals page](docs/demo.gif)
 
-| Path | What |
-|---|---|
-| `core/` | `semclf` Python library (no web dependencies) |
-| `api/` | FastAPI server (`/api/*`, serves the built UI in Docker) |
-| `web/` | React + Vite + TypeScript UI |
-| `tests/` | pytest suite |
+On 185 test messages the shipped setup **handles 75.7% without an LLM, with no wrong answers**,
+in about 10 ms each on a CPU. The other 24.3% would go to the LLM.
 
-## Local development
+The LLM itself is simulated: the app shows and counts the messages that would be sent to one, but
+never calls one.
 
-Requirements: Python 3.10+, Node 22+.
+## Try it
+
+With [Docker](https://docs.docker.com/get-docker/):
 
 ```bash
-# one-time setup
-python -m venv .venv
-.venv/Scripts/pip install -r requirements-dev.txt      # Windows
-# .venv/bin/pip install -r requirements-dev.txt        # macOS/Linux
-npm --prefix web install
-.venv/Scripts/pre-commit install
-
-# run (two terminals)
-cd api && ../.venv/Scripts/uvicorn app.main:app --reload --port 8010
-npm --prefix web run dev                                # http://localhost:5173
+git clone https://github.com/Utsavhirani/semantic-classifier.git
+cd semantic-classifier
+docker compose up --build    # http://localhost:8010  (SEMCLF_PORT=9000 to change)
 ```
 
-The Vite dev server forwards `/api` to `localhost:8010` (set `SEMCLF_API_URL` to change it).
+The first build downloads the embedding model. After that the app runs offline and needs no API key.
+
+## How it works
+
+Each block in the tree is a small classifier that only picks between its own labels. If its
+confidence reaches the block's threshold, the message moves on to the next block. If not, it
+stops there and goes to the LLM.
+
+```mermaid
+flowchart LR
+  M([Message]) --> E[Embed once<br/>bge-small, local] --> R{First block}
+  R -->|chit-chat| I{insignificant}
+  R -->|needs help| S{significant}
+  I --> IL[greeting, thanks,<br/>acknowledgement, small talk]
+  S --> B{billing} --> BL[double charge, invoice,<br/>payment failed]
+  S --> O{order} --> OL[status, cancel, return]
+  S --> SL[technical, account,<br/>complaint]
+  R & I & S & B & O -.->|below threshold| L([Ask the LLM])
+```
+
+A block can use the nearest training examples (kNN), the average of each label (centroid) or
+logistic regression.
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI[React workbench] <--> DB[(IndexedDB<br/>project and runs)]
+  end
+  subgraph Container[One Docker container]
+    API[FastAPI, stateless] --> LIB[semclf library]
+    LIB --> MODEL[Embedding model<br/>ONNX, CPU]
+    API --- CACHE[(In-memory cache of<br/>embeddings and models)]
+  end
+  UI -->|whole project with each request| API
+  API -->|.semclf file| BOT[Your bot, using<br/>the same library]
+```
+
+- **The server stores nothing.** The browser keeps the project and sends it with each request, so
+  there is no database or login, and any copy of the server can answer.
+- **What you test is what you ship.** The workbench and a real bot run the same `semclf` library.
+- **Changing a threshold never retrains.** Trained models are cached by their training content,
+  with thresholds left out, so results update while you drag.
+
+## Results
+
+The test set was written separately from the 455 training messages. It has 130 ordinary messages
+and 55 deliberately hard ones: typos, Hinglish, mixed intents, very short or indirect messages.
+
+| Setup | Right with no threshold | Handled at 0.88 | Right, of those handled |
+|---|---|---|---|
+| Word matching (hashing) + kNN | 78.4% | 61.1% | 93.8% |
+| `bge-small` + centroid | 82.2% | 3.2% | 100% |
+| `bge-small` + logistic regression | 87.0% | 41.6% | 100% |
+| **`bge-small` + kNN (shipped)** | **91.9%** | **75.7%** | **100%** |
+
+The threshold is the trade-off. At 0.40 the shipped setup handles 99.5% of messages, but 14 of
+those answers are wrong. At 0.88 all of those mistakes are caught, at the cost of 30 LLM calls that
+weren't needed. [All tables and findings](docs/results.md) can be reproduced with
+`python scripts/baselines.py data/support_bot`.
+
+### Limits
+
+- Zero mistakes in 140 answers is not a promise of zero: the true error rate could still be
+  around 2%.
+- The messages are synthetic, so real traffic will be messier. Expect to tune again on your own.
+- The model is English-only. Hinglish gets 58.3% right with no threshold, and is mostly sent to
+  the LLM.
+
+## What this project taught
+
+- **A confidence score means nothing across methods.** At the same 0.88 threshold, kNN keeps 76%
+  of messages and centroid keeps 3%. Every method, and ideally every block, needs its own.
+- **Easy validation data gives false comfort.** Thresholds tuned to 97% on held-out training
+  messages fell to about 93% on the harder test set for centroid and logistic regression.
+- **An eval tool can quietly ruin its own evals.** Adding a failed test message to training makes
+  the score go up without the classifier getting better on new messages. So the workbench *moves*
+  the message out of the test set, and flags runs that used different test messages.
+- **Splitting the problem shows where it is weak.** Per-block results show that greetings and small
+  talk are hardest to tell apart (84%), while billing is at 97.7%. Mixing up small talk is cheap, so
+  that block could take a lower threshold.
+- **Keeping data in the browser moves the hard problems there.** With no database, two open tabs
+  could overwrite each other's edits. Finding that took a test that edits one tab while the other
+  is still opening.
 
 ## The workbench
 
@@ -98,70 +173,24 @@ Configuration (environment variables): `SEMCLF_EMBED_MODEL`, `SEMCLF_LOCAL_MODEL
 `SEMCLF_SAMPLE_DIR`, `SEMCLF_MAX_MODELS`, `SEMCLF_PRELOAD` (`1` loads the model at startup),
 `FASTEMBED_CACHE_PATH`.
 
-## Baseline results
+## Local development
 
-Starter dataset: [`data/support_bot`](data/support_bot/README.md), with 455 training
-messages (35 per leaf, 13 leaves) and a separately written test set of 185 messages
-(130 ordinary + 55 hard cases tagged `mixed`, `typo`, `hinglish`, `short`, `indirect`,
-`borderline`). Reproduce with `python scripts/baselines.py data/support_bot`.
+Requirements: Python 3.10+, Node 22+.
 
-### Raw accuracy, no escalation (185 test messages)
+```bash
+# one-time setup
+python -m venv .venv
+.venv/Scripts/pip install -r requirements-dev.txt      # Windows
+# .venv/bin/pip install -r requirements-dev.txt        # macOS/Linux
+npm --prefix web install
+.venv/Scripts/pre-commit install
 
-| embedder | method | path acc | root acc | untagged | mixed | typo | hinglish | short | indirect | borderline |
-|---|---|---|---|---|---|---|---|---|---|---|
-| hashing:512 | centroid | 62.7% | 86.5% | 66.2% | 60.0% | 80.0% | 41.7% | 55.6% | 33.3% | 60.0% |
-| hashing:512 | knn | 78.4% | 92.4% | 83.1% | 90.0% | 80.0% | 58.3% | 44.4% | 55.6% | 80.0% |
-| hashing:512 | logreg | 75.7% | 87.0% | 82.3% | 90.0% | 80.0% | 33.3% | 55.6% | 33.3% | 80.0% |
-| local:BAAI/bge-small-en-v1.5 | centroid | 82.2% | 92.4% | 90.8% | 90.0% | 50.0% | 58.3% | 33.3% | 66.7% | 80.0% |
-| local:BAAI/bge-small-en-v1.5 | knn | 91.9% | 98.4% | 97.7% | 100.0% | 80.0% | 58.3% | 100.0% | 77.8% | 40.0% |
-| local:BAAI/bge-small-en-v1.5 | logreg | 87.0% | 95.7% | 95.4% | 100.0% | 50.0% | 50.0% | 66.7% | 77.8% | 60.0% |
+# run (two terminals)
+cd api && ../.venv/Scripts/uvicorn app.main:app --reload --port 8010
+npm --prefix web run dev                                # http://localhost:5173
+```
 
-### Every method at the shipped threshold (0.88)
-
-| embedder | method | coverage | acc on kept | escalated (caught / wasted) | wrong (uncaught) | p50 latency |
-|---|---|---|---|---|---|---|
-| hashing:512 | centroid | 26.5% | 95.9% | 67 / 69 | 2 | 0.3 ms |
-| hashing:512 | knn | 61.1% | 93.8% | 33 / 39 | 7 | 0.5 ms |
-| hashing:512 | logreg | 16.8% | 100.0% | 45 / 109 | 0 | 0.3 ms |
-| local:BAAI/bge-small-en-v1.5 | centroid | 3.2% | 100.0% | 33 / 146 | 0 | 10.6 ms |
-| local:BAAI/bge-small-en-v1.5 | knn | 75.7% | 100.0% | 15 / 30 | 0 | 10.5 ms |
-| local:BAAI/bge-small-en-v1.5 | logreg | 41.6% | 100.0% | 24 / 84 | 0 | 11.6 ms |
-
-### Threshold tuned on a validation split (target 97.0% accuracy on kept)
-
-| embedder | method | threshold | validation coverage / acc | test coverage | test acc on kept | LLM calls per 1k |
-|---|---|---|---|---|---|---|
-| hashing:512 | centroid | 0.92 | 19.8% / 94.4% | 23.2% | 95.3% | 768 |
-| hashing:512 | knn | 0.98 | 22.0% / 95.0% | 41.6% | 100.0% | 584 |
-| hashing:512 | logreg | 0.88 | 17.6% / 100.0% | 16.8% | 100.0% | 832 |
-| local:BAAI/bge-small-en-v1.5 | centroid | 0.46 | 84.6% / 97.4% | 75.7% | 92.9% | 243 |
-| local:BAAI/bge-small-en-v1.5 | knn | 0.88 | 65.9% / 98.3% | 75.7% | 100.0% | 243 |
-| local:BAAI/bge-small-en-v1.5 | logreg | 0.50 | 90.1% / 97.6% | 87.6% | 93.8% | 124 |
-
-### Findings
-
-- **Shipped config: kNN on `bge-small`, threshold 0.88 at every block.** It answers
-  75.7% of test messages with **no uncaught errors**. The other 24% (243 LLM calls per 1k
-  messages) would escalate: 15 of those were real mistakes caught by the threshold and 30
-  were already right (wasted calls).
-- **Semantic beats lexical**, but less than you might expect on ordinary paraphrases. The
-  hashing baseline reaches 78% raw path accuracy against 92% for `bge-small` with kNN.
-  The gap is largest on `indirect` and `short` messages.
-- **Confidence is not comparable across methods.** kNN probabilities are high, centroid
-  probabilities are spread out. At the same 0.88 threshold, kNN keeps 76% of messages and
-  centroid keeps 3%. Thresholds have to be tuned per method (and ideally per block).
-- **Tune on validation, not test, and make validation look like real traffic.** Thresholds
-  tuned on a split of the training data hit 97% on that split, but centroid and logreg
-  then reached only about 93–94% on the harder test set. The validation data was easier
-  than the traffic the classifier will really see.
-- **Where it struggles:** `hinglish` (the model is English-only), `typo` and `borderline`
-  messages. On the shipped config these are mostly *escalated* rather than misclassified,
-  which is the behaviour you want.
-- **Block quality differs.** `insignificant` (greeting / thanks / acknowledgement /
-  small talk) is the weakest block (84% accuracy, 30% escalated). Its mistakes are cheap
-  (a canned reply), so it can take a lower threshold than `significant/billing`.
-- **Latency:** about 10 ms per message on CPU for `bge-small`, versus hundreds of milliseconds or more
-  for an LLM call.
+The Vite dev server forwards `/api` to `localhost:8010` (set `SEMCLF_API_URL` to change it).
 
 ## Checks
 
@@ -179,11 +208,14 @@ internet access and has to classify, evaluate and export. The build fails if the
 classifier handles under 72% of the test set or gets under 98% of those right, so a change
 that hurts quality can't slip through.
 
-## Docker (production-like run)
+## Project layout
 
-```bash
-docker compose up --build    # http://localhost:8010  (SEMCLF_PORT=9000 to change)
-```
+| Path | What |
+|---|---|
+| `core/` | `semclf` Python library (no web dependencies) |
+| `api/` | FastAPI server (`/api/*`, serves the built UI in Docker) |
+| `web/` | React + Vite + TypeScript UI |
+| `data/` | the support bot dataset |
+| `tests/`, `scripts/` | pytest suite; baselines, dataset and smoke-test scripts |
 
-Multi-stage build: `web-build` (Node) → `py-build` (venv) → `models` (embedding model
-download) → slim `runtime`. Hosting is not decided yet.
+[PLAN.md](PLAN.md) has the full design and build phases. Hosting is not decided yet.

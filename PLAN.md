@@ -227,7 +227,7 @@ if r.escalated:
 | **4. UI: core loop** ✅ | Tree, Examples, Playground with path flow | can build the tree, train, and test live in the browser |
 | **5. UI: evals** ✅ | Evals page, sweep charts, misclassified → fix loop, Runs | full eval story works end to end |
 | **6. Containerize** ✅ | multi-stage Dockerfile (done early), docker-compose, GitHub Action that builds the image + runs tests | `docker compose up --build` serves the full app at localhost:8010, and CI passes on GitHub |
-| **7. Polish** | README with architecture diagram, results table, demo GIF, "what I learned" write-up | ready to link on resume |
+| **7. Polish** ✅ | README with architecture diagram, results table, demo GIF, "what I learned" write-up | ready to link on resume |
 | **Later** | choose a host and deploy, API embedders (BYO key), comparing embedders in evals, OOD detection, active learning suggestions | optional |
 
 ---

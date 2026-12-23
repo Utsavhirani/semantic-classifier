@@ -43,8 +43,8 @@ deployment portable: any host that runs a Docker container will do.
 
 | Mode | Command | Use for |
 |---|---|---|
-| **Dev** | `uvicorn app.main:app --reload` (in `api/`) + `npm run dev` (in `web/`, Vite proxies `/api` → `:8000`) | day-to-day work with hot reload |
-| **Container** | `docker compose up --build` → http://localhost:8000 | production-like run of the full app |
+| **Dev** | `uvicorn app.main:app --reload` (in `api/`) + `npm run dev` (in `web/`, Vite proxies `/api` → `:8010`) | day-to-day work with hot reload |
+| **Container** | `docker compose up --build` → http://localhost:8010 | production-like run of the full app |
 
 ### Multi-stage Dockerfile
 
@@ -226,7 +226,7 @@ if r.escalated:
 | **3. API** ✅ | FastAPI routes + embedding cache + static serving | all endpoints covered by tests with httpx |
 | **4. UI: core loop** ✅ | Tree, Examples, Playground with path flow | can build the tree, train, and test live in the browser |
 | **5. UI: evals** ✅ | Evals page, sweep charts, misclassified → fix loop, Runs | full eval story works end to end |
-| **6. Containerize** | multi-stage Dockerfile (done early), docker-compose, GitHub Action that builds the image + runs tests | `docker compose up --build` serves the full app at localhost:8000 |
+| **6. Containerize** ✅ | multi-stage Dockerfile (done early), docker-compose, GitHub Action that builds the image + runs tests | `docker compose up --build` serves the full app at localhost:8010, and CI passes on GitHub |
 | **7. Polish** | README with architecture diagram, results table, demo GIF, "what I learned" write-up | ready to link on resume |
 | **Later** | choose a host and deploy, API embedders (BYO key), comparing embedders in evals, OOD detection, active learning suggestions | optional |
 

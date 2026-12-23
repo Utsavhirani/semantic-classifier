@@ -229,14 +229,3 @@ if r.escalated:
 | **6. Containerize** ✅ | multi-stage Dockerfile (done early), docker-compose, GitHub Action that builds the image + runs tests | `docker compose up --build` serves the full app at localhost:8010, and CI passes on GitHub |
 | **7. Polish** ✅ | README with architecture diagram, results table, demo GIF, "what I learned" write-up | ready to link on resume |
 | **Later** | choose a host and deploy, API embedders (BYO key), comparing embedders in evals, OOD detection, active learning suggestions | optional |
-
----
-
-## 9. Interview talking points this project produces
-
-- Cost/latency vs accuracy trade-off via the threshold, backed by measured numbers.
-- Why hierarchical: smaller specialized decisions, cheap early exit for chit-chat, and the cost of error propagation.
-- Centroid vs kNN vs logistic regression: when each wins (data size, class overlap).
-- Calibrating confidence, and softmax-over-similarity vs margin.
-- Stateless serving design that works on any host, embedding caching, and multi-stage Docker builds.
-- Keeping the eval honest: a separate test set and no leakage between train and test.

@@ -28,6 +28,8 @@ from .embedders import CachedEmbedder
 from .schema import Example, node_id
 from .tree import HierarchicalClassifier, Route
 
+UNTAGGED = "untagged"
+
 # ---- report models ------------------------------------------------------------
 
 
@@ -81,8 +83,18 @@ class CostEstimate(BaseModel):
     cost_per_1m: float
 
 
+class TagStats(BaseModel):
+    n: int
+    correct: int
+    wrong: int
+    escalated: int
+    path_accuracy: float
+    accuracy_on_handled: float | None
+
+
 class ItemResult(BaseModel):
     text: str
+    tags: list[str] = []
     gold: list[str]
     predicted: list[str]
     best_guess: list[str]
@@ -104,6 +116,8 @@ class EvalReport(BaseModel):
     thresholds: dict[str, float]
     end_to_end: EndToEnd
     per_node: dict[str, NodeReport]
+    #: end-to-end results per example tag; examples without tags count as "untagged"
+    by_tag: dict[str, TagStats] = {}
     cost: CostEstimate
     items: list[ItemResult]
     latency: Latency | None = None
@@ -204,9 +218,12 @@ def evaluate(
     esc_by_node: Counter[str] = Counter()
     err_by_node: Counter[str] = Counter()
     esc_right = esc_wrong = 0
-    for text, gold, route, (status, accepted, at) in zip(
-        texts, golds, routes, outcomes, strict=True
+    tag_counts: dict[str, Counter[str]] = {}
+    for ex, text, gold, route, (status, accepted, at) in zip(
+        test, texts, golds, routes, outcomes, strict=True
     ):
+        for tag in ex.tags or [UNTAGGED]:
+            tag_counts.setdefault(tag, Counter())[status] += 1
         first_wrong = _first_wrong(route.labels, gold)
         if status == "escalated":
             esc_by_node[at] += 1  # type: ignore[index]
@@ -219,6 +236,7 @@ def evaluate(
         items.append(
             ItemResult(
                 text=text,
+                tags=ex.tags,
                 gold=gold,
                 predicted=route.labels[:accepted],
                 best_guess=route.labels,
@@ -246,6 +264,17 @@ def evaluate(
         escalations_by_node=dict(esc_by_node),
         errors_by_node=dict(err_by_node),
     )
+    by_tag = {
+        tag: TagStats(
+            n=sum(c.values()),
+            correct=c["correct"],
+            wrong=c["wrong"],
+            escalated=c["escalated"],
+            path_accuracy=c["correct"] / sum(c.values()),
+            accuracy_on_handled=_ratio(c["correct"], c["correct"] + c["wrong"]),
+        )
+        for tag, c in sorted(tag_counts.items())
+    }
 
     per_node = {}
     for nid in clf.blocks:
@@ -268,6 +297,7 @@ def evaluate(
         thresholds=th,
         end_to_end=end_to_end,
         per_node=per_node,
+        by_tag=by_tag,
         cost=cost,
         items=items,
         latency=latency,
@@ -310,6 +340,29 @@ def threshold_sweep(
             )
         )
     return points
+
+
+def tune_threshold(
+    clf: HierarchicalClassifier,
+    validation: Sequence[Example],
+    target_accuracy: float = 0.97,
+    node: str | None = None,
+    grid: Sequence[float] | None = None,
+) -> SweepPoint:
+    """Pick the threshold with the highest coverage whose accuracy on kept messages
+    reaches ``target_accuracy``.
+
+    Use a *validation* set (e.g. a split of the training data), never the test set,
+    or the test numbers become optimistic. If no threshold reaches the target, the
+    one with the best accuracy on kept messages is returned.
+    """
+    grid = grid if grid is not None else [round(x, 2) for x in np.arange(0, 1.0, 0.02)]
+    points = threshold_sweep(clf, validation, node=node, grid=grid)
+    ok = [p for p in points if p.accuracy_on_handled is not None]
+    good = [p for p in ok if p.accuracy_on_handled >= target_accuracy]
+    if good:
+        return max(good, key=lambda p: (p.coverage, -p.threshold))
+    return max(ok, key=lambda p: (p.accuracy_on_handled, p.coverage)) if ok else points[0]
 
 
 def measure_latency(clf: HierarchicalClassifier, texts: Sequence[str]) -> Latency:

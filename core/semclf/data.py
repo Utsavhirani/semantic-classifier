@@ -33,7 +33,7 @@ def load_jsonl(path: str | Path) -> list[Example]:
 def dump_jsonl(examples: Iterable[Example], path: str | Path) -> None:
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         for ex in examples:
-            f.write(json.dumps(ex.model_dump(), ensure_ascii=False) + "\n")
+            f.write(json.dumps(ex.model_dump(exclude_defaults=True), ensure_ascii=False) + "\n")
 
 
 def load_project_dir(folder: str | Path) -> Project:

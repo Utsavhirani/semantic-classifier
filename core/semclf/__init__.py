@@ -19,7 +19,14 @@ from .embedders import (  # noqa: E402
     HashingEmbedder,
     make_embedder,
 )
-from .evaluate import EvalReport, SweepPoint, evaluate, measure_latency, threshold_sweep  # noqa: E402
+from .evaluate import (  # noqa: E402
+    EvalReport,
+    SweepPoint,
+    evaluate,
+    measure_latency,
+    threshold_sweep,
+    tune_threshold,
+)
 from .schema import EmbedderConfig, Example, NodeConfig, Project, node_id  # noqa: E402
 from .tree import HierarchicalClassifier, Prediction, Step, TrainingError  # noqa: E402
 
@@ -46,4 +53,5 @@ __all__ = [
     "measure_latency",
     "node_id",
     "threshold_sweep",
+    "tune_threshold",
 ]

@@ -1,0 +1,76 @@
+{
+  "name": "support-bot",
+  "embedder": {
+    "kind": "local",
+    "model": "BAAI/bge-small-en-v1.5"
+  },
+  "nodes": [
+    {
+      "method": "knn",
+      "threshold": 0.88,
+      "confidence": "prob",
+      "path": [],
+      "labels": [
+        "insignificant",
+        "significant"
+      ]
+    },
+    {
+      "method": "knn",
+      "threshold": 0.88,
+      "confidence": "prob",
+      "path": [
+        "insignificant"
+      ],
+      "labels": [
+        "greeting",
+        "thanks",
+        "acknowledgement",
+        "small_talk"
+      ]
+    },
+    {
+      "method": "knn",
+      "threshold": 0.88,
+      "confidence": "prob",
+      "path": [
+        "significant"
+      ],
+      "labels": [
+        "billing",
+        "order",
+        "technical",
+        "account",
+        "complaint"
+      ]
+    },
+    {
+      "method": "knn",
+      "threshold": 0.88,
+      "confidence": "prob",
+      "path": [
+        "significant",
+        "billing"
+      ],
+      "labels": [
+        "double_charge",
+        "invoice",
+        "payment_failed"
+      ]
+    },
+    {
+      "method": "knn",
+      "threshold": 0.88,
+      "confidence": "prob",
+      "path": [
+        "significant",
+        "order"
+      ],
+      "labels": [
+        "status",
+        "cancel",
+        "return"
+      ]
+    }
+  ]
+}

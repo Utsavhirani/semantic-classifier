@@ -1,6 +1,7 @@
+import numpy as np
 import pytest
 
-from semclf import Example, evaluate, threshold_sweep
+from semclf import Example, evaluate, threshold_sweep, tune_threshold
 
 TEST = [
     Example(text="hello good morning", path=["insignificant", "greeting"]),
@@ -85,3 +86,28 @@ def test_single_node_sweep(clf):
 def test_empty_test_set(clf):
     with pytest.raises(ValueError):
         evaluate(clf, [])
+
+
+def test_by_tag(clf):
+    tagged = [
+        Example(text="hello", path=["insignificant", "greeting"], tags=["hard", "short"]),
+        Example(text="thanks", path=["insignificant", "thanks"], tags=["short"]),
+        Example(text="where is my order", path=["significant", "order"]),
+    ]
+    r = evaluate(clf, tagged, thresholds={nid: 0.0 for nid in clf.blocks})
+    assert set(r.by_tag) == {"hard", "short", "untagged"}
+    assert r.by_tag["short"].n == 2 and r.by_tag["hard"].n == 1 and r.by_tag["untagged"].n == 1
+    assert r.items[0].tags == ["hard", "short"]
+
+
+def test_tune_threshold_meets_target(clf):
+    best = tune_threshold(clf, TEST, target_accuracy=0.9)
+    assert best.accuracy_on_handled >= 0.9
+    sweep = threshold_sweep(clf, TEST, grid=[round(x, 2) for x in np.arange(0, 1.0, 0.02)])
+    qualifying = [p for p in sweep if p.accuracy_on_handled and p.accuracy_on_handled >= 0.9]
+    assert best.coverage == max(p.coverage for p in qualifying)
+
+
+def test_tune_threshold_unreachable_target_returns_best_accuracy(clf):
+    best = tune_threshold(clf, TEST, target_accuracy=1.01)
+    assert best.accuracy_on_handled is not None

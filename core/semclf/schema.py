@@ -59,6 +59,8 @@ class NodeConfig(BaseModel):
 class Example(BaseModel):
     text: str = Field(min_length=1)
     path: list[str] = Field(min_length=1)
+    #: Optional labels for slicing evals, e.g. ["hard", "typo"]. Not used for training.
+    tags: list[str] = Field(default_factory=list)
 
 
 class Project(BaseModel):

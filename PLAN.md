@@ -211,9 +211,9 @@ if r.escalated:
 
 | Phase | Deliverable | Done when |
 |---|---|---|
-| **0. Setup** | git repo, folder structure, Python venv, Vite app, pre-commit (ruff, prettier) | `pytest` and `npm run dev` both run |
-| **1. Core library** | embedders, 3 methods, block, tree, evaluate, save/load | unit tests pass; a CLI script trains and evaluates the starter data and prints metrics |
-| **2. Dataset** | synthetic support-bot dataset (~30–50 per leaf, separate test set incl. hard/ambiguous cases) | loads in core; baseline metrics recorded in README |
+| **0. Setup** ✅ | git repo, folder structure, Python venv, Vite app, pre-commit (ruff, prettier) | `pytest` and `npm run dev` both run |
+| **1. Core library** ✅ | embedders, 3 methods, block, tree, evaluate, save/load | unit tests pass; a CLI script trains and evaluates the starter data and prints metrics |
+| **2. Dataset** ✅ | synthetic support-bot dataset (~30–50 per leaf, separate test set incl. hard/ambiguous cases) | loads in core; baseline metrics recorded in README |
 | **3. API** | FastAPI routes + embedding cache + static serving | all endpoints covered by tests with httpx |
 | **4. UI: core loop** | Tree, Examples, Playground with path flow | can build the tree, train, and test live in the browser |
 | **5. UI: evals** | Evals page, sweep charts, misclassified → fix loop, Runs | full eval story works end to end |

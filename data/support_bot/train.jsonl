@@ -1,0 +1,455 @@
+{"text": "hi", "path": ["insignificant", "greeting"]}
+{"text": "hello", "path": ["insignificant", "greeting"]}
+{"text": "hey", "path": ["insignificant", "greeting"]}
+{"text": "hey there", "path": ["insignificant", "greeting"]}
+{"text": "hi there!", "path": ["insignificant", "greeting"]}
+{"text": "hello, anyone there?", "path": ["insignificant", "greeting"]}
+{"text": "good morning", "path": ["insignificant", "greeting"]}
+{"text": "good afternoon", "path": ["insignificant", "greeting"]}
+{"text": "good evening", "path": ["insignificant", "greeting"]}
+{"text": "hii", "path": ["insignificant", "greeting"]}
+{"text": "helloo", "path": ["insignificant", "greeting"]}
+{"text": "hey, how's it going", "path": ["insignificant", "greeting"]}
+{"text": "morning!", "path": ["insignificant", "greeting"]}
+{"text": "hi team", "path": ["insignificant", "greeting"]}
+{"text": "hello support", "path": ["insignificant", "greeting"]}
+{"text": "yo", "path": ["insignificant", "greeting"]}
+{"text": "hey hey", "path": ["insignificant", "greeting"]}
+{"text": "greetings", "path": ["insignificant", "greeting"]}
+{"text": "hi, I'm back", "path": ["insignificant", "greeting"]}
+{"text": "hello again", "path": ["insignificant", "greeting"]}
+{"text": "hey! hope you're doing well", "path": ["insignificant", "greeting"]}
+{"text": "namaste", "path": ["insignificant", "greeting"]}
+{"text": "hi good morning", "path": ["insignificant", "greeting"]}
+{"text": "hey bot", "path": ["insignificant", "greeting"]}
+{"text": "hello there friend", "path": ["insignificant", "greeting"]}
+{"text": "is anyone here", "path": ["insignificant", "greeting"]}
+{"text": "hiya", "path": ["insignificant", "greeting"]}
+{"text": "heyy", "path": ["insignificant", "greeting"]}
+{"text": "good morning team", "path": ["insignificant", "greeting"]}
+{"text": "hello hello", "path": ["insignificant", "greeting"]}
+{"text": "hi friend", "path": ["insignificant", "greeting"]}
+{"text": "howdy", "path": ["insignificant", "greeting"]}
+{"text": "hi again", "path": ["insignificant", "greeting"]}
+{"text": "evening!", "path": ["insignificant", "greeting"]}
+{"text": "hi, good evening", "path": ["insignificant", "greeting"]}
+{"text": "thanks", "path": ["insignificant", "thanks"]}
+{"text": "thank you", "path": ["insignificant", "thanks"]}
+{"text": "thanks a lot", "path": ["insignificant", "thanks"]}
+{"text": "thank you so much", "path": ["insignificant", "thanks"]}
+{"text": "thx", "path": ["insignificant", "thanks"]}
+{"text": "ty", "path": ["insignificant", "thanks"]}
+{"text": "thanks mate", "path": ["insignificant", "thanks"]}
+{"text": "many thanks", "path": ["insignificant", "thanks"]}
+{"text": "much appreciated", "path": ["insignificant", "thanks"]}
+{"text": "appreciate it", "path": ["insignificant", "thanks"]}
+{"text": "thanks for the help", "path": ["insignificant", "thanks"]}
+{"text": "thank you for your help", "path": ["insignificant", "thanks"]}
+{"text": "that was helpful, thanks", "path": ["insignificant", "thanks"]}
+{"text": "great, thanks", "path": ["insignificant", "thanks"]}
+{"text": "thanks a ton", "path": ["insignificant", "thanks"]}
+{"text": "thank you very much", "path": ["insignificant", "thanks"]}
+{"text": "cheers", "path": ["insignificant", "thanks"]}
+{"text": "thanks, that solved it", "path": ["insignificant", "thanks"]}
+{"text": "awesome thank you", "path": ["insignificant", "thanks"]}
+{"text": "thank u", "path": ["insignificant", "thanks"]}
+{"text": "tysm", "path": ["insignificant", "thanks"]}
+{"text": "thanks for sorting that out", "path": ["insignificant", "thanks"]}
+{"text": "really appreciate your quick response", "path": ["insignificant", "thanks"]}
+{"text": "you've been very helpful", "path": ["insignificant", "thanks"]}
+{"text": "perfect, thanks!", "path": ["insignificant", "thanks"]}
+{"text": "thanks for your patience", "path": ["insignificant", "thanks"]}
+{"text": "thank you, have a nice day", "path": ["insignificant", "thanks"]}
+{"text": "thanks buddy", "path": ["insignificant", "thanks"]}
+{"text": "grateful for the help", "path": ["insignificant", "thanks"]}
+{"text": "nice, thank you", "path": ["insignificant", "thanks"]}
+{"text": "thanks so much for the quick fix", "path": ["insignificant", "thanks"]}
+{"text": "super helpful, thanks", "path": ["insignificant", "thanks"]}
+{"text": "dhanyavaad", "path": ["insignificant", "thanks"]}
+{"text": "shukriya", "path": ["insignificant", "thanks"]}
+{"text": "thanks, that's all I needed", "path": ["insignificant", "thanks"]}
+{"text": "ok", "path": ["insignificant", "acknowledgement"]}
+{"text": "okay", "path": ["insignificant", "acknowledgement"]}
+{"text": "ok cool", "path": ["insignificant", "acknowledgement"]}
+{"text": "got it", "path": ["insignificant", "acknowledgement"]}
+{"text": "sure", "path": ["insignificant", "acknowledgement"]}
+{"text": "alright", "path": ["insignificant", "acknowledgement"]}
+{"text": "fine", "path": ["insignificant", "acknowledgement"]}
+{"text": "noted", "path": ["insignificant", "acknowledgement"]}
+{"text": "understood", "path": ["insignificant", "acknowledgement"]}
+{"text": "k", "path": ["insignificant", "acknowledgement"]}
+{"text": "kk", "path": ["insignificant", "acknowledgement"]}
+{"text": "okie", "path": ["insignificant", "acknowledgement"]}
+{"text": "cool", "path": ["insignificant", "acknowledgement"]}
+{"text": "yes", "path": ["insignificant", "acknowledgement"]}
+{"text": "yeah", "path": ["insignificant", "acknowledgement"]}
+{"text": "yep", "path": ["insignificant", "acknowledgement"]}
+{"text": "no", "path": ["insignificant", "acknowledgement"]}
+{"text": "nope", "path": ["insignificant", "acknowledgement"]}
+{"text": "makes sense", "path": ["insignificant", "acknowledgement"]}
+{"text": "alright then", "path": ["insignificant", "acknowledgement"]}
+{"text": "sounds good", "path": ["insignificant", "acknowledgement"]}
+{"text": "ok will do", "path": ["insignificant", "acknowledgement"]}
+{"text": "I see", "path": ["insignificant", "acknowledgement"]}
+{"text": "oh okay", "path": ["insignificant", "acknowledgement"]}
+{"text": "right", "path": ["insignificant", "acknowledgement"]}
+{"text": "fair enough", "path": ["insignificant", "acknowledgement"]}
+{"text": "ok np", "path": ["insignificant", "acknowledgement"]}
+{"text": "sure thing", "path": ["insignificant", "acknowledgement"]}
+{"text": "yes please", "path": ["insignificant", "acknowledgement"]}
+{"text": "no thanks", "path": ["insignificant", "acknowledgement"]}
+{"text": "hmm ok", "path": ["insignificant", "acknowledgement"]}
+{"text": "ohh got it", "path": ["insignificant", "acknowledgement"]}
+{"text": "done", "path": ["insignificant", "acknowledgement"]}
+{"text": "okay understood", "path": ["insignificant", "acknowledgement"]}
+{"text": "ok great", "path": ["insignificant", "acknowledgement"]}
+{"text": "how are you", "path": ["insignificant", "small_talk"]}
+{"text": "how are you doing?", "path": ["insignificant", "small_talk"]}
+{"text": "are you a bot?", "path": ["insignificant", "small_talk"]}
+{"text": "are you a real person", "path": ["insignificant", "small_talk"]}
+{"text": "what's your name", "path": ["insignificant", "small_talk"]}
+{"text": "who am I talking to", "path": ["insignificant", "small_talk"]}
+{"text": "lol", "path": ["insignificant", "small_talk"]}
+{"text": "haha", "path": ["insignificant", "small_talk"]}
+{"text": "nice weather today", "path": ["insignificant", "small_talk"]}
+{"text": "what's up", "path": ["insignificant", "small_talk"]}
+{"text": "how's your day going", "path": ["insignificant", "small_talk"]}
+{"text": "do you like your job", "path": ["insignificant", "small_talk"]}
+{"text": "you're funny", "path": ["insignificant", "small_talk"]}
+{"text": "tell me a joke", "path": ["insignificant", "small_talk"]}
+{"text": "I'm bored", "path": ["insignificant", "small_talk"]}
+{"text": "what can you do", "path": ["insignificant", "small_talk"]}
+{"text": "are you human or AI", "path": ["insignificant", "small_talk"]}
+{"text": "that's cool", "path": ["insignificant", "small_talk"]}
+{"text": "wow", "path": ["insignificant", "small_talk"]}
+{"text": "interesting", "path": ["insignificant", "small_talk"]}
+{"text": "nice", "path": ["insignificant", "small_talk"]}
+{"text": "have a great weekend", "path": ["insignificant", "small_talk"]}
+{"text": "happy diwali!", "path": ["insignificant", "small_talk"]}
+{"text": "merry christmas", "path": ["insignificant", "small_talk"]}
+{"text": "good night", "path": ["insignificant", "small_talk"]}
+{"text": "bye", "path": ["insignificant", "small_talk"]}
+{"text": "see you", "path": ["insignificant", "small_talk"]}
+{"text": "take care", "path": ["insignificant", "small_talk"]}
+{"text": "I'm just browsing", "path": ["insignificant", "small_talk"]}
+{"text": "nothing, never mind", "path": ["insignificant", "small_talk"]}
+{"text": "sorry wrong chat", "path": ["insignificant", "small_talk"]}
+{"text": "just testing this chat", "path": ["insignificant", "small_talk"]}
+{"text": "do you ever sleep", "path": ["insignificant", "small_talk"]}
+{"text": "how's the weather where you are", "path": ["insignificant", "small_talk"]}
+{"text": "😊", "path": ["insignificant", "small_talk"]}
+{"text": "I was charged twice", "path": ["significant", "billing", "double_charge"]}
+{"text": "I got charged two times for the same order", "path": ["significant", "billing", "double_charge"]}
+{"text": "double charge on my credit card", "path": ["significant", "billing", "double_charge"]}
+{"text": "you charged me twice for one purchase", "path": ["significant", "billing", "double_charge"]}
+{"text": "there are two identical charges on my statement", "path": ["significant", "billing", "double_charge"]}
+{"text": "my card was debited twice", "path": ["significant", "billing", "double_charge"]}
+{"text": "amount deducted twice from my account", "path": ["significant", "billing", "double_charge"]}
+{"text": "why do I see the same payment two times", "path": ["significant", "billing", "double_charge"]}
+{"text": "duplicate transaction on my bank statement", "path": ["significant", "billing", "double_charge"]}
+{"text": "I paid once but was billed twice", "path": ["significant", "billing", "double_charge"]}
+{"text": "charged twice for my subscription this month", "path": ["significant", "billing", "double_charge"]}
+{"text": "there's an extra charge I don't recognize", "path": ["significant", "billing", "double_charge"]}
+{"text": "you overcharged me", "path": ["significant", "billing", "double_charge"]}
+{"text": "I was charged more than the price shown", "path": ["significant", "billing", "double_charge"]}
+{"text": "the amount charged is higher than my order total", "path": ["significant", "billing", "double_charge"]}
+{"text": "got billed 2x for a single item", "path": ["significant", "billing", "double_charge"]}
+{"text": "money got deducted two times", "path": ["significant", "billing", "double_charge"]}
+{"text": "two debits for one order, please fix", "path": ["significant", "billing", "double_charge"]}
+{"text": "my UPI payment went through twice", "path": ["significant", "billing", "double_charge"]}
+{"text": "I see a duplicate charge from your store", "path": ["significant", "billing", "double_charge"]}
+{"text": "please refund the duplicate payment", "path": ["significant", "billing", "double_charge"]}
+{"text": "bank shows two payments of 499", "path": ["significant", "billing", "double_charge"]}
+{"text": "charged twice when I clicked pay", "path": ["significant", "billing", "double_charge"]}
+{"text": "double deduction on my debit card", "path": ["significant", "billing", "double_charge"]}
+{"text": "why was I billed again for something I already paid for", "path": ["significant", "billing", "double_charge"]}
+{"text": "my subscription renewed twice", "path": ["significant", "billing", "double_charge"]}
+{"text": "the charge appeared twice in my account", "path": ["significant", "billing", "double_charge"]}
+{"text": "extra amount deducted from my wallet", "path": ["significant", "billing", "double_charge"]}
+{"text": "charged for shipping twice", "path": ["significant", "billing", "double_charge"]}
+{"text": "payment taken twice, need the extra back", "path": ["significant", "billing", "double_charge"]}
+{"text": "paid 1200 but 2400 was deducted", "path": ["significant", "billing", "double_charge"]}
+{"text": "you took money twice from my card", "path": ["significant", "billing", "double_charge"]}
+{"text": "duplicate billing on my account", "path": ["significant", "billing", "double_charge"]}
+{"text": "I've been double billed", "path": ["significant", "billing", "double_charge"]}
+{"text": "statement shows the same charge two times", "path": ["significant", "billing", "double_charge"]}
+{"text": "send me the invoice", "path": ["significant", "billing", "invoice"]}
+{"text": "where can I download my invoice", "path": ["significant", "billing", "invoice"]}
+{"text": "I need a receipt for my purchase", "path": ["significant", "billing", "invoice"]}
+{"text": "can I get a GST invoice", "path": ["significant", "billing", "invoice"]}
+{"text": "please email me the bill for order 4521", "path": ["significant", "billing", "invoice"]}
+{"text": "invoice is missing from my order details", "path": ["significant", "billing", "invoice"]}
+{"text": "I need an invoice with my company name", "path": ["significant", "billing", "invoice"]}
+{"text": "how do I get a tax invoice", "path": ["significant", "billing", "invoice"]}
+{"text": "can you resend the receipt", "path": ["significant", "billing", "invoice"]}
+{"text": "the invoice has the wrong address", "path": ["significant", "billing", "invoice"]}
+{"text": "need a copy of last month's bill", "path": ["significant", "billing", "invoice"]}
+{"text": "where do I find my billing history", "path": ["significant", "billing", "invoice"]}
+{"text": "I didn't receive an invoice by email", "path": ["significant", "billing", "invoice"]}
+{"text": "please add my GSTIN to the invoice", "path": ["significant", "billing", "invoice"]}
+{"text": "can I get a proforma invoice before paying", "path": ["significant", "billing", "invoice"]}
+{"text": "download receipt for my subscription", "path": ["significant", "billing", "invoice"]}
+{"text": "my invoice shows the wrong amount", "path": ["significant", "billing", "invoice"]}
+{"text": "I need invoices for all my orders this year for accounting", "path": ["significant", "billing", "invoice"]}
+{"text": "can you change the name on my invoice", "path": ["significant", "billing", "invoice"]}
+{"text": "where is the payment receipt", "path": ["significant", "billing", "invoice"]}
+{"text": "the invoice pdf won't open", "path": ["significant", "billing", "invoice"]}
+{"text": "send me a detailed bill", "path": ["significant", "billing", "invoice"]}
+{"text": "I want an itemized receipt", "path": ["significant", "billing", "invoice"]}
+{"text": "need the invoice for reimbursement", "path": ["significant", "billing", "invoice"]}
+{"text": "can you share the billing statement", "path": ["significant", "billing", "invoice"]}
+{"text": "how to get invoice for an old order", "path": ["significant", "billing", "invoice"]}
+{"text": "the receipt doesn't show tax breakdown", "path": ["significant", "billing", "invoice"]}
+{"text": "request invoice copy", "path": ["significant", "billing", "invoice"]}
+{"text": "I need the bill for warranty purposes", "path": ["significant", "billing", "invoice"]}
+{"text": "where's my order invoice", "path": ["significant", "billing", "invoice"]}
+{"text": "please provide a VAT invoice", "path": ["significant", "billing", "invoice"]}
+{"text": "invoice number missing", "path": ["significant", "billing", "invoice"]}
+{"text": "can I get the invoice in my company's name instead of mine", "path": ["significant", "billing", "invoice"]}
+{"text": "my company needs a purchase receipt", "path": ["significant", "billing", "invoice"]}
+{"text": "can you mail me a printed invoice", "path": ["significant", "billing", "invoice"]}
+{"text": "my payment failed", "path": ["significant", "billing", "payment_failed"]}
+{"text": "card declined at checkout", "path": ["significant", "billing", "payment_failed"]}
+{"text": "payment is not going through", "path": ["significant", "billing", "payment_failed"]}
+{"text": "UPI payment failed but money was deducted", "path": ["significant", "billing", "payment_failed"]}
+{"text": "transaction failed, what do I do", "path": ["significant", "billing", "payment_failed"]}
+{"text": "I can't complete the payment", "path": ["significant", "billing", "payment_failed"]}
+{"text": "the payment page keeps showing an error", "path": ["significant", "billing", "payment_failed"]}
+{"text": "my card keeps getting rejected", "path": ["significant", "billing", "payment_failed"]}
+{"text": "net banking payment failed", "path": ["significant", "billing", "payment_failed"]}
+{"text": "payment pending for hours", "path": ["significant", "billing", "payment_failed"]}
+{"text": "money debited but order not placed", "path": ["significant", "billing", "payment_failed"]}
+{"text": "why was my payment declined", "path": ["significant", "billing", "payment_failed"]}
+{"text": "checkout fails every time I pay", "path": ["significant", "billing", "payment_failed"]}
+{"text": "payment unsuccessful but amount deducted from bank", "path": ["significant", "billing", "payment_failed"]}
+{"text": "can't pay with my credit card", "path": ["significant", "billing", "payment_failed"]}
+{"text": "the payment got stuck on processing", "path": ["significant", "billing", "payment_failed"]}
+{"text": "my wallet payment didn't go through", "path": ["significant", "billing", "payment_failed"]}
+{"text": "OTP not received for payment", "path": ["significant", "billing", "payment_failed"]}
+{"text": "payment timed out", "path": ["significant", "billing", "payment_failed"]}
+{"text": "gpay transaction failed", "path": ["significant", "billing", "payment_failed"]}
+{"text": "paid but order still shows payment pending", "path": ["significant", "billing", "payment_failed"]}
+{"text": "EMI payment failed", "path": ["significant", "billing", "payment_failed"]}
+{"text": "auto-pay for my subscription failed", "path": ["significant", "billing", "payment_failed"]}
+{"text": "my renewal payment bounced", "path": ["significant", "billing", "payment_failed"]}
+{"text": "I tried three cards, none worked", "path": ["significant", "billing", "payment_failed"]}
+{"text": "payment error at checkout", "path": ["significant", "billing", "payment_failed"]}
+{"text": "the bank says payment successful but your site says failed", "path": ["significant", "billing", "payment_failed"]}
+{"text": "how do I retry a failed payment", "path": ["significant", "billing", "payment_failed"]}
+{"text": "failed transaction, when will I get my money back", "path": ["significant", "billing", "payment_failed"]}
+{"text": "my debit card isn't accepted", "path": ["significant", "billing", "payment_failed"]}
+{"text": "payment gateway error", "path": ["significant", "billing", "payment_failed"]}
+{"text": "paytm payment failed", "path": ["significant", "billing", "payment_failed"]}
+{"text": "order not confirmed after payment", "path": ["significant", "billing", "payment_failed"]}
+{"text": "international card not working for payment", "path": ["significant", "billing", "payment_failed"]}
+{"text": "paypal payment declined", "path": ["significant", "billing", "payment_failed"]}
+{"text": "where is my order", "path": ["significant", "order", "status"]}
+{"text": "when will my order arrive", "path": ["significant", "order", "status"]}
+{"text": "track my order", "path": ["significant", "order", "status"]}
+{"text": "my package hasn't arrived yet", "path": ["significant", "order", "status"]}
+{"text": "order status for #88123", "path": ["significant", "order", "status"]}
+{"text": "it's been 10 days and no delivery", "path": ["significant", "order", "status"]}
+{"text": "has my order shipped yet", "path": ["significant", "order", "status"]}
+{"text": "the tracking hasn't updated in 3 days", "path": ["significant", "order", "status"]}
+{"text": "expected delivery date?", "path": ["significant", "order", "status"]}
+{"text": "my order is late", "path": ["significant", "order", "status"]}
+{"text": "delivery was supposed to be yesterday", "path": ["significant", "order", "status"]}
+{"text": "where is my parcel", "path": ["significant", "order", "status"]}
+{"text": "can you check my shipment", "path": ["significant", "order", "status"]}
+{"text": "order shows delivered but I didn't get it", "path": ["significant", "order", "status"]}
+{"text": "when will it be dispatched", "path": ["significant", "order", "status"]}
+{"text": "is my order out for delivery", "path": ["significant", "order", "status"]}
+{"text": "courier tracking number please", "path": ["significant", "order", "status"]}
+{"text": "my order is stuck in transit", "path": ["significant", "order", "status"]}
+{"text": "how long does shipping take to Ahmedabad", "path": ["significant", "order", "status"]}
+{"text": "the delivery guy never came", "path": ["significant", "order", "status"]}
+{"text": "any update on my order", "path": ["significant", "order", "status"]}
+{"text": "my order says processing for a week", "path": ["significant", "order", "status"]}
+{"text": "can I get an ETA for my delivery", "path": ["significant", "order", "status"]}
+{"text": "the tracking link shows nothing", "path": ["significant", "order", "status"]}
+{"text": "order still not shipped", "path": ["significant", "order", "status"]}
+{"text": "what's the status of my last order", "path": ["significant", "order", "status"]}
+{"text": "my item hasn't been delivered", "path": ["significant", "order", "status"]}
+{"text": "why is my delivery delayed", "path": ["significant", "order", "status"]}
+{"text": "has my order been packed", "path": ["significant", "order", "status"]}
+{"text": "I ordered on Monday, when will it come", "path": ["significant", "order", "status"]}
+{"text": "the shipment is showing delayed", "path": ["significant", "order", "status"]}
+{"text": "can you tell me where my package is right now", "path": ["significant", "order", "status"]}
+{"text": "delivery partner not responding", "path": ["significant", "order", "status"]}
+{"text": "order not received yet", "path": ["significant", "order", "status"]}
+{"text": "need delivery update for my order", "path": ["significant", "order", "status"]}
+{"text": "cancel my order", "path": ["significant", "order", "cancel"]}
+{"text": "I want to cancel my order", "path": ["significant", "order", "cancel"]}
+{"text": "how do I cancel an order", "path": ["significant", "order", "cancel"]}
+{"text": "please cancel order 4521", "path": ["significant", "order", "cancel"]}
+{"text": "can I cancel before it ships", "path": ["significant", "order", "cancel"]}
+{"text": "I ordered by mistake, cancel it", "path": ["significant", "order", "cancel"]}
+{"text": "cancel the last order I placed", "path": ["significant", "order", "cancel"]}
+{"text": "I changed my mind, cancel please", "path": ["significant", "order", "cancel"]}
+{"text": "cancellation request for my order", "path": ["significant", "order", "cancel"]}
+{"text": "I don't want the order anymore", "path": ["significant", "order", "cancel"]}
+{"text": "stop my order from shipping", "path": ["significant", "order", "cancel"]}
+{"text": "cancel order and refund me", "path": ["significant", "order", "cancel"]}
+{"text": "how can I cancel my purchase", "path": ["significant", "order", "cancel"]}
+{"text": "is it too late to cancel", "path": ["significant", "order", "cancel"]}
+{"text": "the cancel button is not showing for my order", "path": ["significant", "order", "cancel"]}
+{"text": "I accidentally ordered twice, cancel one", "path": ["significant", "order", "cancel"]}
+{"text": "please cancel the pre-order", "path": ["significant", "order", "cancel"]}
+{"text": "I need to cancel the item I ordered today", "path": ["significant", "order", "cancel"]}
+{"text": "can you cancel the delivery", "path": ["significant", "order", "cancel"]}
+{"text": "I want to cancel because delivery is too slow", "path": ["significant", "order", "cancel"]}
+{"text": "withdraw my order", "path": ["significant", "order", "cancel"]}
+{"text": "cancel the whole order please", "path": ["significant", "order", "cancel"]}
+{"text": "can I cancel just one item from my order", "path": ["significant", "order", "cancel"]}
+{"text": "I placed a wrong order, need to cancel", "path": ["significant", "order", "cancel"]}
+{"text": "cancel it, I found it cheaper elsewhere", "path": ["significant", "order", "cancel"]}
+{"text": "how long does cancellation take", "path": ["significant", "order", "cancel"]}
+{"text": "my cancellation wasn't processed", "path": ["significant", "order", "cancel"]}
+{"text": "I requested cancellation yesterday, still not cancelled", "path": ["significant", "order", "cancel"]}
+{"text": "undo my order", "path": ["significant", "order", "cancel"]}
+{"text": "abort the purchase please", "path": ["significant", "order", "cancel"]}
+{"text": "cancel order no 77812", "path": ["significant", "order", "cancel"]}
+{"text": "I'd like to cancel the shoes I ordered", "path": ["significant", "order", "cancel"]}
+{"text": "cancel and refund to original payment", "path": ["significant", "order", "cancel"]}
+{"text": "don't ship my order", "path": ["significant", "order", "cancel"]}
+{"text": "please void my order", "path": ["significant", "order", "cancel"]}
+{"text": "I want to return my order", "path": ["significant", "order", "return"]}
+{"text": "how do I return an item", "path": ["significant", "order", "return"]}
+{"text": "the product is damaged, I want to return it", "path": ["significant", "order", "return"]}
+{"text": "return request for my shoes", "path": ["significant", "order", "return"]}
+{"text": "wrong size, need to exchange", "path": ["significant", "order", "return"]}
+{"text": "I received the wrong item", "path": ["significant", "order", "return"]}
+{"text": "the item is defective", "path": ["significant", "order", "return"]}
+{"text": "I want a refund for the product I returned", "path": ["significant", "order", "return"]}
+{"text": "when will I get my refund for the return", "path": ["significant", "order", "return"]}
+{"text": "can I return this after 10 days", "path": ["significant", "order", "return"]}
+{"text": "the product doesn't match the description", "path": ["significant", "order", "return"]}
+{"text": "item arrived broken", "path": ["significant", "order", "return"]}
+{"text": "I want to exchange for a different color", "path": ["significant", "order", "return"]}
+{"text": "how to schedule a pickup for return", "path": ["significant", "order", "return"]}
+{"text": "return pickup didn't happen", "path": ["significant", "order", "return"]}
+{"text": "the quality is bad, I want to send it back", "path": ["significant", "order", "return"]}
+{"text": "what is your return policy", "path": ["significant", "order", "return"]}
+{"text": "refund for returned item not received", "path": ["significant", "order", "return"]}
+{"text": "I got a used product, want to return", "path": ["significant", "order", "return"]}
+{"text": "missing parts in the package, want replacement", "path": ["significant", "order", "return"]}
+{"text": "can I exchange instead of refund", "path": ["significant", "order", "return"]}
+{"text": "the shirt doesn't fit, return please", "path": ["significant", "order", "return"]}
+{"text": "my return was rejected, why", "path": ["significant", "order", "return"]}
+{"text": "how long does the refund take after return", "path": ["significant", "order", "return"]}
+{"text": "received an expired product", "path": ["significant", "order", "return"]}
+{"text": "want to replace the damaged item", "path": ["significant", "order", "return"]}
+{"text": "send me a replacement", "path": ["significant", "order", "return"]}
+{"text": "the box arrived empty", "path": ["significant", "order", "return"]}
+{"text": "size too small, need a bigger one", "path": ["significant", "order", "return"]}
+{"text": "how do I print the return label", "path": ["significant", "order", "return"]}
+{"text": "I returned it a week ago, where's my money", "path": ["significant", "order", "return"]}
+{"text": "product stopped working after 2 days, return it", "path": ["significant", "order", "return"]}
+{"text": "the color is different from the picture", "path": ["significant", "order", "return"]}
+{"text": "I want to send back the headphones", "path": ["significant", "order", "return"]}
+{"text": "please extend my return window", "path": ["significant", "order", "return"]}
+{"text": "the app keeps crashing", "path": ["significant", "technical"]}
+{"text": "website is not loading", "path": ["significant", "technical"]}
+{"text": "I'm getting an error when I open the app", "path": ["significant", "technical"]}
+{"text": "the page is blank", "path": ["significant", "technical"]}
+{"text": "app freezes on the home screen", "path": ["significant", "technical"]}
+{"text": "can't add items to cart", "path": ["significant", "technical"]}
+{"text": "search isn't working", "path": ["significant", "technical"]}
+{"text": "the checkout button does nothing when I tap it", "path": ["significant", "technical"]}
+{"text": "images are not loading", "path": ["significant", "technical"]}
+{"text": "app crashes after the latest update", "path": ["significant", "technical"]}
+{"text": "I get error 500 on your site", "path": ["significant", "technical"]}
+{"text": "the website is very slow", "path": ["significant", "technical"]}
+{"text": "notifications aren't working", "path": ["significant", "technical"]}
+{"text": "the app won't install on my phone", "path": ["significant", "technical"]}
+{"text": "coupon code field is not working", "path": ["significant", "technical"]}
+{"text": "the filter options are broken", "path": ["significant", "technical"]}
+{"text": "I can't upload a photo for my review", "path": ["significant", "technical"]}
+{"text": "the app logs me out randomly", "path": ["significant", "technical"]}
+{"text": "the site doesn't work on Safari", "path": ["significant", "technical"]}
+{"text": "the screen goes white after I click buy", "path": ["significant", "technical"]}
+{"text": "the app is stuck on the loading screen", "path": ["significant", "technical"]}
+{"text": "your link is broken", "path": ["significant", "technical"]}
+{"text": "the chat keeps disconnecting", "path": ["significant", "technical"]}
+{"text": "app not opening on Android", "path": ["significant", "technical"]}
+{"text": "I see \"something went wrong\" everywhere", "path": ["significant", "technical"]}
+{"text": "can't scroll on the product page", "path": ["significant", "technical"]}
+{"text": "dark mode is broken", "path": ["significant", "technical"]}
+{"text": "the cart keeps emptying itself", "path": ["significant", "technical"]}
+{"text": "the app drains my battery", "path": ["significant", "technical"]}
+{"text": "my order history page shows an error", "path": ["significant", "technical"]}
+{"text": "the language setting won't change", "path": ["significant", "technical"]}
+{"text": "video on the product page won't play", "path": ["significant", "technical"]}
+{"text": "the website shows a 404", "path": ["significant", "technical"]}
+{"text": "the update failed on iOS", "path": ["significant", "technical"]}
+{"text": "buttons are overlapping on my screen", "path": ["significant", "technical"]}
+{"text": "I forgot my password", "path": ["significant", "account"]}
+{"text": "can't log in to my account", "path": ["significant", "account"]}
+{"text": "how do I reset my password", "path": ["significant", "account"]}
+{"text": "I want to change my email address", "path": ["significant", "account"]}
+{"text": "please delete my account", "path": ["significant", "account"]}
+{"text": "my account is locked", "path": ["significant", "account"]}
+{"text": "I'm not getting the OTP to log in", "path": ["significant", "account"]}
+{"text": "how to change my phone number", "path": ["significant", "account"]}
+{"text": "update my delivery address in my profile", "path": ["significant", "account"]}
+{"text": "someone hacked my account", "path": ["significant", "account"]}
+{"text": "I want to change my username", "path": ["significant", "account"]}
+{"text": "how do I enable two factor authentication", "path": ["significant", "account"]}
+{"text": "I didn't sign up but got an account created email", "path": ["significant", "account"]}
+{"text": "merge my two accounts", "path": ["significant", "account"]}
+{"text": "my account got suspended, why", "path": ["significant", "account"]}
+{"text": "how do I deactivate my profile", "path": ["significant", "account"]}
+{"text": "the password reset link expired", "path": ["significant", "account"]}
+{"text": "I can't verify my email", "path": ["significant", "account"]}
+{"text": "change the name on my account", "path": ["significant", "account"]}
+{"text": "log out from all devices", "path": ["significant", "account"]}
+{"text": "I want to unsubscribe from emails", "path": ["significant", "account"]}
+{"text": "how do I update my profile picture", "path": ["significant", "account"]}
+{"text": "my login says invalid credentials", "path": ["significant", "account"]}
+{"text": "my account shows someone else's details", "path": ["significant", "account"]}
+{"text": "I want to download my personal data", "path": ["significant", "account"]}
+{"text": "reset link not coming to my email", "path": ["significant", "account"]}
+{"text": "how do I change my password", "path": ["significant", "account"]}
+{"text": "I lost access to my old email, how do I log in", "path": ["significant", "account"]}
+{"text": "remove my saved card", "path": ["significant", "account"]}
+{"text": "manage my saved addresses", "path": ["significant", "account"]}
+{"text": "update my date of birth", "path": ["significant", "account"]}
+{"text": "I can't sign up, it says email already exists", "path": ["significant", "account"]}
+{"text": "link my google account", "path": ["significant", "account"]}
+{"text": "turn off marketing messages", "path": ["significant", "account"]}
+{"text": "cancel my membership", "path": ["significant", "account"]}
+{"text": "this is the worst service ever", "path": ["significant", "complaint"]}
+{"text": "I'm very disappointed with your company", "path": ["significant", "complaint"]}
+{"text": "I want to speak to a manager", "path": ["significant", "complaint"]}
+{"text": "let me talk to a real human", "path": ["significant", "complaint"]}
+{"text": "your customer service is terrible", "path": ["significant", "complaint"]}
+{"text": "I've been waiting forever and nobody helps", "path": ["significant", "complaint"]}
+{"text": "this is unacceptable", "path": ["significant", "complaint"]}
+{"text": "I'm going to file a complaint", "path": ["significant", "complaint"]}
+{"text": "I will never shop here again", "path": ["significant", "complaint"]}
+{"text": "your agents are rude", "path": ["significant", "complaint"]}
+{"text": "nobody answers my emails", "path": ["significant", "complaint"]}
+{"text": "I'm fed up with this", "path": ["significant", "complaint"]}
+{"text": "this is the third time I'm contacting you", "path": ["significant", "complaint"]}
+{"text": "I want to escalate this issue", "path": ["significant", "complaint"]}
+{"text": "transfer me to a human agent", "path": ["significant", "complaint"]}
+{"text": "your company is a scam", "path": ["significant", "complaint"]}
+{"text": "I'm extremely unhappy", "path": ["significant", "complaint"]}
+{"text": "I will post about this on social media", "path": ["significant", "complaint"]}
+{"text": "you guys keep making excuses", "path": ["significant", "complaint"]}
+{"text": "the delivery guy was rude to me", "path": ["significant", "complaint"]}
+{"text": "I demand compensation", "path": ["significant", "complaint"]}
+{"text": "why is it so hard to get help", "path": ["significant", "complaint"]}
+{"text": "I'm very frustrated", "path": ["significant", "complaint"]}
+{"text": "the support executive hung up on me", "path": ["significant", "complaint"]}
+{"text": "I'm going to report you to consumer court", "path": ["significant", "complaint"]}
+{"text": "this experience has been horrible", "path": ["significant", "complaint"]}
+{"text": "nobody solved my problem", "path": ["significant", "complaint"]}
+{"text": "you promised a callback and never called", "path": ["significant", "complaint"]}
+{"text": "I want to give feedback about bad service", "path": ["significant", "complaint"]}
+{"text": "your service has gone downhill", "path": ["significant", "complaint"]}
+{"text": "I'm losing my patience", "path": ["significant", "complaint"]}
+{"text": "connect me to customer care", "path": ["significant", "complaint"]}
+{"text": "I need to raise a grievance", "path": ["significant", "complaint"]}
+{"text": "pathetic service", "path": ["significant", "complaint"]}
+{"text": "your app and your service are both useless", "path": ["significant", "complaint"]}

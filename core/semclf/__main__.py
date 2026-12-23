@@ -53,6 +53,15 @@ def _print_report(report: EvalReport, train_s: float) -> None:
             f"{r.threshold:>5.2f} {_pct(r.escalation_rate):>7} {_pct(r.accuracy_on_handled):>9}"
         )
 
+    if len(report.by_tag) > 1:
+        print("\n== By tag (end-to-end) ==")
+        print(f"  {'tag':<14} {'n':>4} {'path acc':>9} {'escalated':>10} {'acc|kept':>9}")
+        for tag, t in report.by_tag.items():
+            print(
+                f"  {tag:<14} {t.n:>4} {_pct(t.path_accuracy):>9} "
+                f"{_pct(t.escalated / t.n):>10} {_pct(t.accuracy_on_handled):>9}"
+            )
+
     c = report.cost
     print(f"\n== Simulated LLM usage ==\n  {c.calls_per_1k:.0f} calls per 1k messages", end="")
     print(

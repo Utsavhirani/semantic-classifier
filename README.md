@@ -1,5 +1,7 @@
 # Semantic Classifier Workbench
 
+[![CI](https://github.com/Utsavhirani/semantic-classifier/actions/workflows/ci.yml/badge.svg)](https://github.com/Utsavhirani/semantic-classifier/actions/workflows/ci.yml)
+
 Build, test and evaluate a hierarchical semantic classifier for a customer support bot,
 with simulated LLM escalation. See [PLAN.md](PLAN.md) for the full design.
 
@@ -168,7 +170,14 @@ messages (35 per leaf, 13 leaves) and a separately written test set of 185 messa
 RUN_SLOW=1 .venv/Scripts/pytest -k fastembed            # also test the real embedding model
 .venv/Scripts/ruff check . && .venv/Scripts/ruff format --check .
 npm --prefix web test && npm --prefix web run lint && npm --prefix web run build
+python scripts/smoke.py http://localhost:8010           # a running app, end to end
 ```
+
+GitHub Actions runs all of this on every pull request and on `main`: Python 3.10 and 3.13 with
+the real embedding model, the web checks, and the Docker image. The image is started with no
+internet access and has to classify, evaluate and export. The build fails if the shipped
+classifier handles under 72% of the test set or gets under 98% of those right, so a change
+that hurts quality can't slip through.
 
 ## Docker (production-like run)
 

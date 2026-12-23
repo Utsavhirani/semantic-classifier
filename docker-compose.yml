@@ -1,0 +1,11 @@
+# Local run: docker compose up --build  ->  http://localhost:8000
+services:
+  workbench:
+    build:
+      context: .
+      args:
+        EMBED_MODEL: BAAI/bge-small-en-v1.5
+    image: semclf:local
+    ports:
+      - "8000:8000"
+    restart: unless-stopped

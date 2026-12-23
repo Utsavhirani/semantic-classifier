@@ -1,0 +1,25 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-added-large-files
+        args: ["--maxkb=1024"]
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      - id: ruff
+        args: ["--fix"]
+      - id: ruff-format
+
+  # Uses the project's own Prettier from web/node_modules (no extra download)
+  - repo: local
+    hooks:
+      - id: prettier
+        name: prettier (web)
+        language: system
+        entry: npx --prefix web prettier --write --ignore-unknown
+        files: ^web/src/

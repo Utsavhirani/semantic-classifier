@@ -1,0 +1,7 @@
+# Local development: python -m venv .venv && .venv/Scripts/pip install -r requirements-dev.txt
+-e ./core
+-r api/requirements.txt
+pytest>=8,<9
+httpx>=0.27,<1
+ruff>=0.6,<1
+pre-commit>=3.7,<5

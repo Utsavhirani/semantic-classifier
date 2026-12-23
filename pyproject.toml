@@ -1,0 +1,16 @@
+# Repo-level tool config (the installable package lives in core/pyproject.toml)
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["api"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+extend-exclude = ["web"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["semclf", "app"]

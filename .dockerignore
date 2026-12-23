@@ -1,0 +1,30 @@
+# VCS / editor
+.git
+.gitignore
+.vscode
+.idea
+
+# Python
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
+.venv
+venv
+**/*.egg-info
+**/build
+
+# Node
+**/node_modules
+web/dist
+
+# Local data / artifacts
+**/*.semclf
+.env
+.env.*
+
+# Docs / misc not needed in the image
+PLAN.md
+tests
+.github

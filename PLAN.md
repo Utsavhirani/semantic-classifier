@@ -1,0 +1,233 @@
+# Semantic Classifier Workbench: Project Plan
+
+A web workbench for building, testing and evaluating a **hierarchical semantic classifier**
+for a customer support bot. You add examples, train it, watch messages flow through the
+classifier tree live, and measure real evals, including how often it *would* escalate to an
+LLM. Once the classifier is good enough, you export it and use it in a real project.
+
+Constraint: **runs locally for now**, but is designed so it *can* be hosted for free later.
+
+---
+
+## 1. The problem
+
+A support bot receives every message the user types. Most messages don't need real work
+("hi", "thanks", "ok"). Running every message through an LLM wastes money and time.
+
+The workbench builds a cheap embedding-based classifier tree that:
+1. Decides if a message is **significant** (the bot must act or look something up) or **insignificant** (canned reply).
+2. Routes significant messages to a **type**, and optionally a **subtype**.
+3. When unsure at any layer, marks the message as **"would escalate to LLM"**. The LLM is never actually called; we only measure how often that would happen and at which threshold.
+
+### Starter taxonomy (editable in the UI)
+
+```
+root: significance
+├── insignificant: greeting | thanks | acknowledgement | small_talk
+└── significant
+    ├── billing:   double_charge | invoice | payment_failed
+    ├── order:     status | cancel | return
+    ├── technical
+    ├── account
+    └── complaint
+```
+
+---
+
+## 2. Running it (local first, hosting not decided)
+
+Everything runs locally. **The hosting provider is not decided yet.** The design keeps
+deployment portable: any host that runs a Docker container will do.
+
+### Two ways to run locally
+
+| Mode | Command | Use for |
+|---|---|---|
+| **Dev** | `uvicorn app.main:app --reload` (in `api/`) + `npm run dev` (in `web/`, Vite proxies `/api` → `:8000`) | day-to-day work with hot reload |
+| **Container** | `docker compose up --build` → http://localhost:8000 | production-like run of the full app |
+
+### Multi-stage Dockerfile
+
+| Stage | Base | Output |
+|---|---|---|
+| `web-build` | `node:22-alpine` | `npm ci && npm run build` → `/web/dist` |
+| `py-build` | `python:3.10-slim` | venv at `/opt/venv` with API deps + `core` installed |
+| `models` | from `py-build` | embedding model pre-downloaded → `/models` |
+| `runtime` | `python:3.10-slim` | copies venv, models, `web/dist` → `/app/static`, API code; non-root user, healthcheck on `/api/health` |
+
+The runtime image contains no Node, no build tools and no pip cache. Only the build outputs.
+
+### Design decisions that keep future hosting cheap and portable
+- **One container.** FastAPI serves the API under `/api` and the built React app at `/`. One URL, no CORS issues.
+- **Light embedding runtime.** Use **`fastembed`** (ONNX Runtime) instead of PyTorch. The image is around 300 MB instead of about 3 GB, startup is faster, and it runs well on CPU. Default model: `BAAI/bge-small-en-v1.5` (384-dim), baked into the image at build time.
+- **Stateless server.** The **browser owns the project** (stored in IndexedDB, with JSON import/export). Each request sends what it needs. The server only keeps an in-memory LRU cache of embeddings keyed by `(model, text-hash)`. This works on any host, including ones with ephemeral disks.
+- **API embeddings are bring-your-own-key.** The key is entered in the UI, sent per request, and never stored server-side.
+- **Config through env vars** (`PORT`, `SEMCLF_EMBED_MODEL`, `SEMCLF_STATIC_DIR`, `FASTEMBED_CACHE_PATH`), so moving hosts needs no code change.
+
+Hosting options to evaluate later (not decided): Hugging Face Spaces (Docker), Render,
+Koyeb, a VPS, or splitting the static frontend onto GitHub/Cloudflare Pages.
+
+---
+
+## 3. Architecture
+
+```
+semantic-classifier/
+├── core/                         # pip-installable library, no web dependencies
+│   └── semclf/
+│       ├── embedders/            # Embedder interface
+│       │   ├── base.py
+│       │   ├── local.py          # fastembed (default)
+│       │   └── openai_api.py     # optional, BYO key
+│       ├── methods/              # per-block classification methods
+│       │   ├── centroid.py
+│       │   ├── knn.py
+│       │   └── logreg.py         # logistic regression on embeddings (numpy/sklearn)
+│       ├── block.py              # ClassifierBlock: method + threshold + escalation rule
+│       ├── tree.py               # HierarchicalClassifier: routes through blocks
+│       ├── evaluate.py           # per-block, end-to-end, threshold sweep, escalation stats
+│       ├── schema.py             # pydantic models: Project, Node, Example, Result
+│       └── io.py                 # save/load .semclf (JSON + npz embeddings)
+├── api/
+│   └── app/
+│       ├── main.py               # FastAPI app, serves /api + static frontend
+│       ├── routes/               # train, predict, evaluate, export, models
+│       └── cache.py              # LRU embedding cache
+├── web/                          # React + Vite + TypeScript
+│   └── src/
+│       ├── pages/                # Tree, Examples, Playground, Evals, Runs, Export
+│       ├── components/           # TreeView, ConfusionMatrix, SweepChart, PathTrace…
+│       ├── store/                # project state + IndexedDB persistence
+│       └── api/                  # typed client
+├── data/
+│   └── support_bot/              # starter dataset: train.jsonl, test.jsonl, tree.json
+├── scripts/
+│   └── generate_dataset.py       # synthetic data generation (run once, output committed)
+├── tests/
+├── Dockerfile                    # multi-stage: web-build → py-build → models → runtime
+├── docker-compose.yml            # local container run
+├── .dockerignore
+└── .github/workflows/            # CI: tests + lint + docker build
+```
+
+**Rule:** `core/` has no idea the UI exists. The workbench calls exactly the same code a real
+bot would, so what you measure is what you ship.
+
+### Core concepts
+
+- **ClassifierBlock.** One node in the tree: its child labels, the examples for each label, a method (centroid / kNN / logreg), and a **confidence threshold**. Its output is `{label, confidence, scores, nearest_examples, escalated: bool}`.
+- **Confidence.** For centroid and kNN: softmax over cosine similarities, plus the *margin* (top-1 minus top-2). For logreg: predicted probability. The threshold can apply to either, and the UI lets you choose.
+- **Escalation (simulated).** If `confidence < threshold`, the block stops and returns `escalated=True, at_node=<id>`. The trace records it. No LLM call is made.
+- **HierarchicalClassifier.** Starts at the root and follows the predicted child while it is a block. It returns the full **path trace**, for example `significant (0.94) › billing (0.81) › double_charge (0.58 → ESCALATE)`.
+
+### Project JSON (stored in the browser, sent to the API)
+
+```json
+{
+  "name": "support-bot",
+  "embedder": {"kind": "local", "model": "BAAI/bge-small-en-v1.5"},
+  "nodes": [
+    {"id": "root", "parent": null, "method": "logreg", "threshold": 0.6,
+     "labels": ["insignificant", "significant"]},
+    {"id": "significant", "parent": "root", "method": "centroid", "threshold": 0.55,
+     "labels": ["billing", "order", "technical", "account", "complaint"]}
+  ],
+  "examples": [{"text": "I was charged twice", "path": ["significant", "billing", "double_charge"]}],
+  "test_set": [{"text": "...", "path": ["..."]}]
+}
+```
+
+Examples are stored once with their **full path**. The training set for each block is derived
+from the paths, so you never label the same message twice.
+
+---
+
+## 4. Evals (the important part)
+
+| Eval | What it shows |
+|---|---|
+| Per-block accuracy, precision/recall/F1, confusion matrix | how good each node is in isolation (given the correct parent) |
+| **End-to-end path accuracy** | is the full path correct? exposes **error propagation** from upper layers |
+| **Escalation rate**, overall and per node | how many messages would hit the LLM, and at which layer |
+| **Accuracy on non-escalated messages** | quality of what the cheap classifier handles alone |
+| **Threshold sweep chart** | per node: threshold vs (escalation rate, retained accuracy). Pick the operating point. |
+| Estimated LLM cost | escalations × user-set $/call, projected per 1k / 1M messages |
+| Latency | p50/p95 ms per message for the embedding classifier |
+| Misclassified list | click one → see its nearest examples → one-click "add to training as correct label" |
+| Run comparison | every train+eval run is saved (method, thresholds, metrics), shown side by side |
+
+Test set: an uploaded file, or an automatic stratified split (default 80/20, fixed seed).
+The starter dataset ships a separate hand-checked test set so the numbers are honest.
+
+---
+
+## 5. API (FastAPI, stateless)
+
+| Endpoint | Purpose |
+|---|---|
+| `GET  /api/health` | used by the UI to detect a cold start |
+| `GET  /api/models` | available embedders (local list, plus API if a key is provided) |
+| `POST /api/train` | project → trained artifact (centroids/logreg weights per block) + train stats |
+| `POST /api/predict` | trained artifact + text → path trace |
+| `POST /api/evaluate` | project + artifact + test set → all metrics above |
+| `POST /api/sweep` | node id + threshold range → sweep curve |
+| `POST /api/export` | → `.semclf` file download |
+
+Embeddings are cached server-side, so retraining after a threshold change is instant.
+
+---
+
+## 6. Frontend pages (React + Vite + TS)
+
+1. **Tree.** A visual editor for the classifier tree: add/rename nodes, set the method and threshold per block.
+2. **Examples.** A table grouped by path, with add/paste/CSV import and per-class counts (warning for classes under 10 examples).
+3. **Playground.** Type a message and watch it **flow through the tree**: each node lights up with its confidence, and an escalation is shown as a red "→ LLM" exit. Shows the nearest training examples per step.
+4. **Evals.** Metric cards, per-block confusion matrices, the path-accuracy table, threshold sweep charts with draggable thresholds, and the misclassified list.
+5. **Runs.** History and side-by-side comparison.
+6. **Export.** Download `.semclf` plus a usage snippet.
+
+Libraries: React Router, Zustand (state), `idb-keyval` (IndexedDB), Recharts (charts),
+React Flow (tree view), Tailwind (styling).
+
+---
+
+## 7. Using the result in a real project
+
+```python
+from semclf import HierarchicalClassifier
+
+clf = HierarchicalClassifier.load("support_bot.semclf")
+r = clf.predict("I got charged twice for my order")
+r.path  # ["significant", "billing", "double_charge"]
+r.escalated  # False
+r.trace  # per-node confidences
+if r.escalated:
+    answer = call_llm(message)  # the real bot decides here
+```
+
+---
+
+## 8. Build phases
+
+| Phase | Deliverable | Done when |
+|---|---|---|
+| **0. Setup** | git repo, folder structure, Python venv, Vite app, pre-commit (ruff, prettier) | `pytest` and `npm run dev` both run |
+| **1. Core library** | embedders, 3 methods, block, tree, evaluate, save/load | unit tests pass; a CLI script trains and evaluates the starter data and prints metrics |
+| **2. Dataset** | synthetic support-bot dataset (~30–50 per leaf, separate test set incl. hard/ambiguous cases) | loads in core; baseline metrics recorded in README |
+| **3. API** | FastAPI routes + embedding cache + static serving | all endpoints covered by tests with httpx |
+| **4. UI: core loop** | Tree, Examples, Playground with path flow | can build the tree, train, and test live in the browser |
+| **5. UI: evals** | Evals page, sweep charts, misclassified → fix loop, Runs | full eval story works end to end |
+| **6. Containerize** | multi-stage Dockerfile (done early), docker-compose, GitHub Action that builds the image + runs tests | `docker compose up --build` serves the full app at localhost:8000 |
+| **7. Polish** | README with architecture diagram, results table, demo GIF, "what I learned" write-up | ready to link on resume |
+| **Later** | choose a host and deploy, API embedders (BYO key), comparing embedders in evals, OOD detection, active learning suggestions | optional |
+
+---
+
+## 9. Interview talking points this project produces
+
+- Cost/latency vs accuracy trade-off via the threshold, backed by measured numbers.
+- Why hierarchical: smaller specialized decisions, cheap early exit for chit-chat, and the cost of error propagation.
+- Centroid vs kNN vs logistic regression: when each wins (data size, class overlap).
+- Calibrating confidence, and softmax-over-similarity vs margin.
+- Stateless serving design that works on any host, embedding caching, and multi-stage Docker builds.
+- Keeping the eval honest: a separate test set and no leakage between train and test.

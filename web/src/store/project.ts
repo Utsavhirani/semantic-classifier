@@ -43,6 +43,8 @@ interface State {
 }
 
 let lastMerge: string | null = null
+/** The version this tab last read or wrote. Anything else still needs saving. */
+let stored: Project | null = null
 
 export const useStore = create<State>()((set, get) => ({
   project: null,
@@ -56,7 +58,10 @@ export const useStore = create<State>()((set, get) => ({
     try {
       const saved = await idbGet<unknown>(DB_KEY).catch(() => undefined)
       const project = saved ? parseProject(JSON.stringify(saved)) : await api.sampleProject()
-      if (!get().project) set({ project })
+      if (get().project) return
+      // Loading isn't a change. Saving here could overwrite a newer edit from another tab.
+      stored = project
+      set({ project })
     } catch (e) {
       set({ loadError: toProblem(e) })
     }
@@ -105,19 +110,27 @@ export const useStore = create<State>()((set, get) => ({
   markTrained: (project) => set({ trainedKey: trainingKey(project) }),
 }))
 
-// The browser owns the project: save it shortly after every change, and keep other open
-// tabs on the same version so they don't overwrite each other.
+// The browser owns the project: save every change, and keep other open tabs on the same
+// version so they don't overwrite each other. The first change is saved at once, and the
+// ones that follow quickly (dragging a slider) are saved together.
+const SAVE_EVERY = 250
 const channel =
   typeof window !== 'undefined' && 'BroadcastChannel' in window
     ? new BroadcastChannel(DB_KEY)
     : null
 let timer: ReturnType<typeof setTimeout> | undefined
-let fromOtherTab: Project | null = null
+
+const unsaved = () => useStore.getState().project !== stored
 
 const save = () => {
+  const { project } = useStore.getState()
+  stored = project
   clearTimeout(timer)
-  timer = undefined
-  idbSet(DB_KEY, useStore.getState().project).then(
+  timer = setTimeout(() => {
+    timer = undefined
+    if (unsaved()) save()
+  }, SAVE_EVERY)
+  idbSet(DB_KEY, project).then(
     () => {
       channel?.postMessage('saved')
       if (useStore.getState().saveFailed) useStore.setState({ saveFailed: false })
@@ -126,30 +139,26 @@ const save = () => {
   )
 }
 
-useStore.subscribe((state, prev) => {
-  if (!state.project || state.project === prev.project || state.project === fromOtherTab) return
-  clearTimeout(timer)
-  timer = setTimeout(save, 250)
+useStore.subscribe(({ project }) => {
+  if (project && unsaved() && timer === undefined) save()
 })
 
 if (typeof window !== 'undefined') {
-  window.addEventListener('pagehide', () => timer !== undefined && save())
+  window.addEventListener('pagehide', () => unsaved() && save())
 }
 
 channel?.addEventListener('message', async () => {
-  // A change made here is about to be saved and is newer.
-  if (timer !== undefined) return
   try {
     const next = parseProject(JSON.stringify(await idbGet(DB_KEY)))
     const { project, history } = useStore.getState()
-    fromOtherTab = next
+    // Still loading, or a newer change made here is about to be saved.
+    if (!project || unsaved()) return
+    stored = next
     lastMerge = null
     useToast.getState().dismiss()
     useStore.setState({
       project: next,
-      history: project
-        ? [...history, { project, label: 'Change from another tab' }].slice(-MAX_UNDO)
-        : history,
+      history: [...history, { project, label: 'Change from another tab' }].slice(-MAX_UNDO),
     })
   } catch {
     // Keep what this tab has.

@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import type { EmbedderInfo } from '../api/types'
 import { Field, FileButton, ProblemNote } from '../components/ui'
 import { fileName, saveFile } from '../lib/format'
 import { parseProject } from '../lib/tree'
+import { useDraft } from '../store/draft'
 import { toProblem, useStore, type Problem } from '../store/project'
 
 export function ProjectPage() {
@@ -131,6 +133,9 @@ export function ProjectPage() {
           >
             Start blank
           </button>
+          <Link className="btn" to="/draft" onClick={() => useDraft.getState().setMode('create')}>
+            Draft one with AI
+          </Link>
         </div>
         {note && <p role="status">{note}</p>}
         {error && <ProblemNote problem={error} />}

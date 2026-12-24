@@ -193,7 +193,8 @@ and are never stored, and request sizes are capped.
 3. **Playground.** Type a message and watch it **flow through the tree**: each node lights up with its confidence, and an escalation is shown as a red "→ LLM" exit. Shows the nearest training examples per step.
 4. **Evals.** Metric cards, per-block confusion matrices, the path-accuracy table, threshold sweep charts with draggable thresholds, and the misclassified list.
 5. **Runs.** History and side-by-side comparison.
-6. **Project.** Settings, project file, and the trained `.semclf` download plus a usage snippet.
+6. **Draft with AI.** Prompts to run in any AI chat, and a check of what comes back.
+7. **Project.** Settings, project file, and the trained `.semclf` download plus a usage snippet.
 
 Libraries: React Router, Zustand (state), `idb-keyval` (IndexedDB), Recharts (charts),
 React Flow (tree view), Tailwind (styling).
@@ -228,7 +229,7 @@ if r.escalated:
 | **5. UI: evals** ✅ | Evals page, sweep charts, misclassified → fix loop, Runs | full eval story works end to end |
 | **6. Containerize** ✅ | multi-stage Dockerfile (done early), docker-compose, GitHub Action that builds the image + runs tests | `docker compose up --build` serves the full app at localhost:8010, and CI passes on GitHub |
 | **7. Polish** ✅ | README with architecture diagram, results table, demo GIF, "what I learned" write-up | ready to link on resume |
-| **8. Copy-a-prompt** | describe a bot, get a prompt for any AI chat, paste the answer back; checks, preview and a follow-up prompt for fixes | a project made this way opens, trains and evaluates without hand-editing |
+| **8. Copy-a-prompt** ✅ | describe a bot, get a prompt for any AI chat, paste the answer back; checks, preview and a follow-up prompt for fixes | a project made this way opens, trains and evaluates without hand-editing |
 | **9. Built-in AI** | the same prompts and checks run in the app with the user's own API key: description → labels → messages, with review at each step | a new classifier goes from a description to its first eval inside the app |
 | **10. Improve** | AI suggests messages for labels that get mixed up; multilingual embedding model | suggestions can be measured on an unchanged test set |
 | **Later** | choose a host and deploy, API embedders (BYO key), comparing embedders in evals, OOD detection, active learning suggestions | optional |
@@ -250,6 +251,11 @@ an AI draft them, while the user stays in charge of the labels, the data and the
 
 Three prompts: create a whole project, add training messages to weak labels, write test messages.
 
+Replies use plain text sections (`[orders/cancel]`, one message per line, `[end]`) instead of JSON.
+A reply that is cut off or has text around it can still be read, and the missing `[end]` shows that
+it was cut off. The description and a line on what belongs under each label are saved with the
+project, because the later prompts need them.
+
 ### Phase 9: built-in AI
 
 Describe → review the labels → generate messages label by label → keep, edit or delete → tune.
@@ -269,5 +275,5 @@ If one AI writes both sets, the messages sound alike and the score is inflated. 
 
 - Test messages are written in a separate step with different instructions (typos, slang, vague or
   mixed requests), and that step never sees the training messages.
-- Near-duplicates between the two sets are removed. Today only exact matches are skipped.
+- Near-duplicates between the two sets are removed, in drafts and in file imports.
 - Results are labelled "tested on AI-written messages" until the user adds real ones.

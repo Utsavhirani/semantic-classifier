@@ -1,7 +1,7 @@
 // Pure operations on a project's tree. Each returns a new project and keeps nodes,
 // examples and test messages consistent, so the server never sees an invalid path.
 
-import type { Example, NodeConfig, Path, Project } from '../api/types'
+import type { Brief, Example, NodeConfig, Path, Project } from '../api/types'
 
 export const ROOT_ID = 'root'
 export const MIN_EXAMPLES = 10
@@ -107,8 +107,17 @@ export function renameLabel(project: Project, path: Path, to: string): Project {
   const at = path.length - 1
   const rename = (p: Path) =>
     startsWith(p, path) ? [...p.slice(0, at), to, ...p.slice(at + 1)] : p
+  const { brief } = project
   return {
     ...project,
+    ...(brief && {
+      brief: {
+        ...brief,
+        notes: Object.fromEntries(
+          Object.entries(brief.notes).map(([id, note]) => [nodeId(rename(id.split('/'))), note]),
+        ),
+      },
+    }),
     nodes: project.nodes.map((n) => ({
       ...n,
       path: rename(n.path),
@@ -236,5 +245,20 @@ export function parseProject(text: string): Project {
     })
   project.examples = read(raw.examples, 'examples')
   project.test_set = read(raw.test_set, 'test_set')
+  if (raw.brief && typeof raw.brief === 'object') project.brief = readBrief(raw.brief)
   return project
+}
+
+export const emptyBrief = (): Brief => ({ about: '', audience: '', languages: '', notes: {} })
+
+function readBrief(raw: Partial<Brief>): Brief {
+  const text = (v: unknown) => (typeof v === 'string' ? v : '')
+  return {
+    about: text(raw.about),
+    audience: text(raw.audience),
+    languages: text(raw.languages),
+    notes: Object.fromEntries(
+      Object.entries(raw.notes ?? {}).filter(([, note]) => typeof note === 'string'),
+    ),
+  }
 }

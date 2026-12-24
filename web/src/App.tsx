@@ -3,6 +3,7 @@ import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-route
 import { ErrorBoundary, ProblemNote, Toaster } from './components/ui'
 import { toggleTheme, useTheme } from './lib/theme'
 import { emptyLeaves, trainingKey } from './lib/tree'
+import { DraftPage } from './pages/DraftPage'
 import { ExamplesPage } from './pages/ExamplesPage'
 import { PlaygroundPage } from './pages/PlaygroundPage'
 import { ProjectPage } from './pages/ProjectPage'
@@ -18,6 +19,7 @@ const EvalsPage = lazy(() => import('./pages/EvalsPage').then((m) => ({ default:
 const TABS = [
   { to: '/tree', name: 'Tree' },
   { to: '/examples', name: 'Messages' },
+  { to: '/draft', name: 'Draft with AI' },
   { to: '/playground', name: 'Playground' },
   { to: '/evals', name: 'Evals' },
   { to: '/runs', name: 'Runs' },
@@ -79,6 +81,7 @@ export default function App() {
                 <Routes>
                   <Route path="/tree" element={<TreePage />} />
                   <Route path="/examples" element={<ExamplesPage />} />
+                  <Route path="/draft" element={<DraftPage />} />
                   <Route path="/playground" element={<PlaygroundPage />} />
                   <Route path="/evals" element={<EvalsPage />} />
                   <Route path="/runs" element={<RunsPage />} />

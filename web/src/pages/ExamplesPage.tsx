@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import type { Path } from '../api/types'
 import { FileButton, LeafSelect, Segmented } from '../components/ui'
 import { formatOf, importExamples, type ImportFormat, type ImportResult } from '../lib/importing'
 import { countExamples, leafPaths, MIN_EXAMPLES, nodeId, pretty, prettyPath } from '../lib/tree'
+import { useDraft } from '../store/draft'
 import { useStore } from '../store/project'
 
 const PAGE = 100
@@ -233,6 +234,9 @@ function AddMessages({
         <FileButton accept=".csv,.jsonl,.ndjson,.txt" onFile={(file) => void onFile(file)}>
           Import a file
         </FileButton>
+        <Link className="link" to="/draft" onClick={() => useDraft.getState().setMode(target)}>
+          Draft some with AI
+        </Link>
       </div>
       <p className="text-sm text-quiet">
         Files can be CSV with text and path columns (path like significant/billing/invoice), JSONL,
@@ -249,7 +253,7 @@ function AddMessages({
             Added {result.added.length}.
             {result.duplicates > 0 && ` Skipped ${result.duplicates} already here.`}
             {result.leaked > 0 &&
-              ` Skipped ${result.leaked} already used for ${kind === 'test' ? 'training' : 'testing'}, which would make test scores look better than they are.`}
+              ` Skipped ${result.leaked} the same or nearly the same as messages used for ${kind === 'test' ? 'training' : 'testing'}, which would make test scores look better than they are.`}
           </p>
           {result.errors.length > 0 && (
             <ul className="mt-1 text-danger">

@@ -252,3 +252,7 @@ that hurts quality can't slip through.
 | `tests/`, `scripts/` | pytest suite; baselines, dataset and smoke-test scripts |
 
 [PLAN.md](PLAN.md) has the full design and build phases. Hosting is not decided yet.
+
+## License
+
+[MIT](LICENSE)

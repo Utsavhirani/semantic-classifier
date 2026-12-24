@@ -6,7 +6,7 @@ A support bot doesn't need an LLM to understand "thanks" or "where is my order".
 sorts customer messages with small local classifiers and only asks an LLM when they aren't sure.
 The workbench is where you build that classifier, watch how it decides, and measure what it saves.
 
-![A message is routed through the tree, an unsure one is sent to the LLM, then the threshold is changed on the Evals page](docs/demo.gif)
+![A message is routed through the tree, an unsure one would go to the LLM, and lowering the threshold on the Evals page lets 14 mistakes through](docs/demo.gif)
 
 On 185 test messages the shipped setup **handles 75.7% without an LLM, with no wrong answers**,
 in about 10 ms each on a CPU. The other 24.3% would go to the LLM.
@@ -24,8 +24,8 @@ cd semantic-classifier
 docker compose up --build    # http://localhost:8010  (SEMCLF_PORT=9000 to change)
 ```
 
-The first build downloads the embedding model. After that the app runs offline and needs no API key, apart from the optional
-AI drafting.
+The first build downloads the embedding model. After that the app runs offline and needs no API key, apart
+from the optional AI drafting. It opens with a sample support bot, ready to try.
 
 ## How it works
 
@@ -62,8 +62,8 @@ flowchart LR
   API -->|.semclf file| BOT[Your bot, using<br/>the same library]
 ```
 
-- **The server stores nothing.** The browser keeps the projects and sends the open one with each request, so
-  there is no database or login, and any copy of the server can answer.
+- **The server stores nothing.** The browser keeps the projects and sends the open one with each
+  request, so there is no database or login, and any copy of the server can answer.
 - **What you test is what you ship.** The workbench and a real bot run the same `semclf` library.
 - **Changing a threshold never retrains.** Trained models are cached by their training content,
   with thresholds left out, so results update while you drag.
@@ -106,8 +106,9 @@ weren't needed. [All tables and findings](docs/results.md) can be reproduced wit
   talk are hardest to tell apart (84%), while billing is at 97.7%. Mixing up small talk is cheap, so
   that block could take a lower threshold.
 - **Keeping data in the browser moves the hard problems there.** With no database, two open tabs
-  could overwrite each other's edits. Finding that took a test that edits one tab while the other
-  is still opening.
+  could overwrite each other's edits. Now each project has its own slot, and tabs tell each other
+  what they saved. The hardest bugs only showed up in tests that edit one tab at the exact moment
+  the other is loading, and in a real browser that closes the page mid-save.
 
 ## The workbench
 
@@ -122,24 +123,35 @@ weren't needed. [All tables and findings](docs/results.md) can be reproduced wit
 | Runs | compare saved runs side by side and bring back a run's settings |
 | Settings | name, embedding model, download the project file, download the trained classifier (`.semclf`) |
 
-Projects live in the browser (IndexedDB), so use "Download all" to back them up. Each has its own
-saved runs and undo history, and two tabs can work on different projects. Every change can be undone. Moving a threshold re-runs the current message without retraining.
-Training happens on its own when a message or an evaluation needs it. Light and dark themes follow the
-system until you pick one, and the app works on phones.
-Imports skip messages that are the same or nearly the same as one in the other set, so test
-messages don't leak into training. Fixing a mistake on the Evals page *moves* the message from the test set to
-training for the same reason, and Runs flags runs that used different test messages.
+- **Training is automatic.** It happens when a message or an evaluation needs it. Moving a threshold
+  re-runs the current message without retraining.
+- **Test messages stay out of training.** Imports skip messages that are the same or nearly the same
+  as one in the other set, and fixing a mistake on the Evals page *moves* the message.
+- **Every change can be undone** until you close or reload the tab.
+- Light and dark themes follow the system until you pick one, and the app works on phones.
+
+### Several projects
+
+![Three project files are opened at once, switched from the sidebar, then one is duplicated, deleted and brought back](docs/projects.gif)
+
+Opening a file, drafting with AI or starting blank always adds a project and never replaces one.
+Each has its own messages, settings, saved runs and undo history, and two tabs can work on different
+projects. Projects are saved in this browser only (IndexedDB), so use "Download all" to back them up.
 
 ### Drafting with AI
+
+![The AI asks about a dental clinic's bot, then suggests labels to correct](docs/drafting.gif)
+
+*The replies in this recording are real ones from Groq, saved earlier and shown without the wait.*
 
 Writing hundreds of messages by hand is the slowest part, so an AI can draft them. There are two ways:
 
 - **In the app**, with a free [Groq](https://console.groq.com/keys) API key. It asks a few
-  questions about your bot, suggests labels for you to correct, then writes messages for them. Your browser sends the key straight to Groq, never
-  to the app's server. A free key allows about 70 messages a minute, so a new classifier takes a few
-  minutes; the app waits out the limit by itself.
-- **In any AI chat**, without a key. Copy the prompt, answer its questions, paste the last reply back, and get a follow-up
-  prompt if labels are missing messages.
+  questions about your bot, suggests labels for you to correct, then writes messages for them. Your
+  browser sends the key straight to Groq, never to the app's server. A free key allows about 70
+  messages a minute, so a new classifier takes a few minutes; the app waits out the limit by itself.
+- **In any AI chat**, without a key. Copy the prompt, answer its questions, paste the last reply
+  back, and get a follow-up prompt if labels are missing messages.
 
 Either way you review, edit or delete the messages before anything changes. The app can also try the
 draft on part of its own messages to find labels that get mixed up.

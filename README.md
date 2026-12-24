@@ -114,6 +114,7 @@ weren't needed. [All tables and findings](docs/results.md) can be reproduced wit
 |---|---|
 | Tree | add, rename, split, merge and remove labels; set each block's method and threshold, or ask for a suggested one |
 | Messages | manage training and test messages; paste them, or import CSV, JSONL or text |
+| Draft with AI | describe your bot, copy a prompt into any AI chat, and paste the reply back to get a new classifier, more training messages or test messages |
 | Playground | send a message and watch its route, with scores, thresholds and the closest training messages |
 | Evals | live results on the test set: LLM share and cost, per-block accuracy and mix-ups, draggable thresholds, results by tag, and every wrong or escalated message with a way to fix it |
 | Runs | compare saved runs side by side and bring back a run's settings |
@@ -123,9 +124,18 @@ The project lives in the browser (IndexedDB), so download a copy to back it up. 
 change can be undone. Moving a threshold re-runs the current message without retraining.
 Training happens on its own when a message or an evaluation needs it. Light and dark themes follow the
 system until you pick one, and the app works on phones.
-Imports skip messages that are already in the other set, so test messages don't leak
-into training. Fixing a mistake on the Evals page *moves* the message from the test set to
+Imports skip messages that are the same or nearly the same as one in the other set, so test
+messages don't leak into training. Fixing a mistake on the Evals page *moves* the message from the test set to
 training for the same reason, and Runs flags runs that used different test messages.
+
+### Drafting with AI
+
+Writing hundreds of messages by hand is the slowest part, so an AI chat can draft them. The app
+needs no API key: it writes the prompt, you run it wherever you like, and it checks the reply.
+You see a preview before anything changes, and a follow-up prompt if labels are missing messages.
+
+AI-written data flatters itself, so test messages come from a separate prompt that never shows the
+training messages, and Evals says when a score rests on AI-written messages only.
 
 ## Core library (`semclf`)
 

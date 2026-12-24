@@ -6,6 +6,7 @@ import { Confusion } from '../components/Confusion'
 import { ResultList } from '../components/ResultList'
 import { SweepChart } from '../components/SweepChart'
 import { ProblemNote, Slider } from '../components/ui'
+import { AI_TAG } from '../lib/drafting'
 import { money, percent } from '../lib/format'
 import { CHART_INSET as INSET } from '../lib/layout'
 import { describeSettings, makeRun } from '../lib/runs'
@@ -120,6 +121,16 @@ function Summary({
           <p className="mt-1.5 text-quiet">
             Tested on {e.n} messages from {SOURCE[source]}.
           </p>
+          {report.items.length > 0 && report.items.every((i) => i.tags.includes(AI_TAG)) && (
+            <p className="mt-1.5 font-medium">
+              Tested on AI-written messages only. Real ones are messier, so expect a lower score
+              until you{' '}
+              <Link className="link" to="/examples">
+                add some real test messages
+              </Link>
+              .
+            </p>
+          )}
         </div>
         <SaveRun disabled={stale} />
       </div>

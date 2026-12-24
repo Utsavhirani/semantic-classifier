@@ -24,12 +24,22 @@ export interface Example {
   tags: string[]
 }
 
+/** What the bot is for. Only used to write AI prompts; the server ignores it. */
+export interface Brief {
+  about: string
+  audience: string
+  languages: string
+  /** What belongs under each label, by label path. */
+  notes: Record<string, string>
+}
+
 export interface Project {
   name: string
   embedder: EmbedderConfig
   nodes: NodeConfig[]
   examples: Example[]
   test_set: Example[]
+  brief?: Brief
 }
 
 export interface Health {

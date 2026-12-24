@@ -1,0 +1,433 @@
+import { useMemo, useState } from 'react'
+import type { Brief, Path, Project } from '../api/types'
+import { Field, ProblemNote, Segmented } from '../components/ui'
+import {
+  checkMore,
+  checkNew,
+  createPrompt,
+  testPrompt,
+  trainingPrompt,
+  type Draft,
+} from '../lib/drafting'
+import { countExamples, emptyBrief, leafPaths, MIN_EXAMPLES, nodeId, prettyPath } from '../lib/tree'
+import { useDraft, type Mode } from '../store/draft'
+import { useStore } from '../store/project'
+
+const INTRO: Record<Mode, string> = {
+  create:
+    'Describe your bot, and an AI chat you already use can propose the labels and write the first training messages.',
+  examples: 'Get more training messages for the labels that need them.',
+  test_set:
+    'Get messages to test with. Start a new chat for this: an AI that remembers writing the training messages will repeat itself, and the score will look better than it is.',
+}
+const ENOUGH: Record<Mode, number> = { create: 0, examples: MIN_EXAMPLES, test_set: 5 }
+
+export function DraftPage() {
+  const project = useStore((s) => s.project)!
+  const edit = useStore((s) => s.edit)
+  const { mode, setMode, setWork, setBrief } = useDraft()
+  const work = useDraft((s) => s.work[mode])
+  const newBrief = useDraft((s) => s.brief)
+  const creating = mode === 'create'
+  const brief = creating ? newBrief : (project.brief ?? emptyBrief())
+  const { perLabel, replies } = work
+
+  const leaves = useMemo(() => leafPaths(project), [project])
+  const counts = useMemo(
+    () => countExamples(mode === 'test_set' ? project.test_set : project.examples),
+    [project, mode],
+  )
+  const targets = useMemo(() => {
+    if (work.picked) return leaves.filter((l) => work.picked!.includes(nodeId(l)))
+    const weak = leaves.filter((l) => (counts.get(nodeId(l)) ?? 0) < ENOUGH[mode])
+    return weak.length ? weak : leaves
+  }, [work.picked, leaves, counts, mode])
+
+  const ready = brief.about.trim() !== '' && (creating || targets.length > 0)
+  const prompt = useMemo(() => {
+    if (creating) return createPrompt(brief, perLabel)
+    const described = { ...project, brief }
+    return mode === 'examples'
+      ? trainingPrompt(described, targets, perLabel)
+      : testPrompt(described, targets, perLabel)
+  }, [creating, mode, brief, project, targets, perLabel])
+
+  const draft = useMemo(() => {
+    const pasted = replies.filter((r) => r.trim())
+    if (!pasted.length) return null
+    return creating
+      ? checkNew(brief, perLabel, pasted)
+      : checkMore(project, mode, targets, perLabel, pasted)
+  }, [replies, creating, mode, brief, project, targets, perLabel])
+
+  const changeBrief = (patch: Partial<Brief>) => {
+    if (creating) setBrief(patch)
+    else
+      edit(
+        'Describe the bot',
+        (p) => ({ ...p, brief: { ...(p.brief ?? emptyBrief()), ...patch } }),
+        {
+          merge: `brief:${Object.keys(patch).join()}`,
+        },
+      )
+  }
+  const apply = ({ project: next, added }: Draft) => {
+    setWork(mode, { replies: [''], picked: null })
+    if (creating) {
+      edit('Create a classifier with AI', () => next!, {
+        toast: `Created ${next!.name} with ${added.length} messages`,
+      })
+      setMode('test_set')
+      window.scrollTo(0, 0)
+    } else
+      edit(
+        `Add ${added.length} AI-written messages`,
+        (p) => ({ ...p, [mode]: [...p[mode], ...added] }),
+        { toast: `Added ${added.length} ${mode === 'examples' ? 'training' : 'test'} messages` },
+      )
+  }
+
+  return (
+    <div className="max-w-4xl space-y-6">
+      <div className="space-y-3">
+        <h1 className="headline">Draft with AI</h1>
+        <div className="max-w-xl">
+          <Segmented
+            label="What to draft"
+            options={[
+              { id: 'create', name: 'New classifier' },
+              { id: 'examples', name: 'Training' },
+              { id: 'test_set', name: 'Test' },
+            ]}
+            value={mode}
+            onChange={setMode}
+          />
+        </div>
+        <p className="max-w-[70ch] text-quiet">{INTRO[mode]}</p>
+      </div>
+
+      <section className="sheet space-y-4">
+        <h2 className="title">1. Describe the bot</h2>
+        <Field label="What does it do?">
+          <textarea
+            className="field"
+            rows={3}
+            placeholder="Answers customers of an online shoe store: orders, returns, sizes, payments"
+            value={brief.about}
+            onChange={(e) => changeBrief({ about: e.target.value })}
+          />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Who writes to it? (optional)">
+            <input
+              className="field"
+              placeholder="Shoppers, mostly on their phones"
+              value={brief.audience}
+              onChange={(e) => changeBrief({ audience: e.target.value })}
+            />
+          </Field>
+          <Field
+            label="Languages"
+            hint="The embedding model only knows English. Messages in other languages will mostly go to the LLM."
+          >
+            <input
+              className="field"
+              placeholder="English"
+              value={brief.languages}
+              onChange={(e) => changeBrief({ languages: e.target.value })}
+            />
+          </Field>
+        </div>
+        {!creating && (
+          <Labels
+            leaves={leaves}
+            targets={targets}
+            counts={counts}
+            notes={brief.notes}
+            onPick={(picked) => setWork(mode, { picked })}
+            onNote={(id, note) => changeBrief({ notes: { ...brief.notes, [id]: note } })}
+          />
+        )}
+        <Field label="Messages per label">
+          <select
+            className="field max-w-32"
+            value={perLabel}
+            onChange={(e) => setWork(mode, { perLabel: Number(e.target.value) })}
+          >
+            {[5, 10, 20, 30, 40].map((n) => (
+              <option key={n}>{n}</option>
+            ))}
+          </select>
+        </Field>
+      </section>
+
+      <section className="sheet space-y-3">
+        <h2 className="title">2. Run the prompt in an AI chat</h2>
+        <CopyPrompt key={mode} text={prompt} disabled={!ready} />
+        {!ready && (
+          <p className="text-quiet">
+            {brief.about.trim()
+              ? 'Choose at least one label first.'
+              : 'Say what the bot does first.'}
+          </p>
+        )}
+        {mode === 'examples' && project.examples.length > 0 && (
+          <p className="text-sm text-quiet">
+            The prompt includes a few of your training messages, so the AI writes different ones.
+          </p>
+        )}
+      </section>
+
+      <section className="sheet space-y-3">
+        <h2 className="title">3. Paste the reply</h2>
+        {replies.map((reply, i) => (
+          <textarea
+            key={i}
+            aria-label={i ? `Follow-up reply ${i}` : 'Reply from the AI'}
+            className="field font-mono text-sm"
+            rows={i ? 5 : 8}
+            placeholder={i ? 'Paste the follow-up reply here' : 'Paste the whole reply here'}
+            value={reply}
+            onChange={(e) =>
+              setWork(mode, { replies: replies.map((r, j) => (j === i ? e.target.value : r)) })
+            }
+          />
+        ))}
+        {draft && (
+          <Review
+            draft={draft}
+            creating={creating}
+            current={project}
+            onFollowUp={() => {
+              // New messages are added to the first reply. A broken answer is replaced by hand.
+              if (draft.project && replies[replies.length - 1].trim())
+                setWork(mode, { replies: [...replies, ''] })
+            }}
+            onApply={() => apply(draft)}
+            onClear={() => setWork(mode, { replies: [''] })}
+          />
+        )}
+      </section>
+    </div>
+  )
+}
+
+function Labels({
+  leaves,
+  targets,
+  counts,
+  notes,
+  onPick,
+  onNote,
+}: {
+  leaves: Path[]
+  targets: Path[]
+  counts: Map<string, number>
+  notes: Record<string, string>
+  onPick: (ids: string[]) => void
+  onNote: (id: string, note: string) => void
+}) {
+  const chosen = targets.map(nodeId)
+  return (
+    <fieldset>
+      <legend className="mb-1.5 font-medium">Labels to write for</legend>
+      <p className="mb-2 text-sm text-quiet">
+        A few words on what belongs under each label help the AI file messages correctly.
+      </p>
+      <ul className="divide-y divide-line">
+        {leaves.map((leaf) => {
+          const id = nodeId(leaf)
+          return (
+            <li key={id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-1.5">
+              <label className="flex min-h-10 min-w-60 flex-1 cursor-pointer items-center gap-2.5">
+                <input
+                  type="checkbox"
+                  className="size-4"
+                  checked={chosen.includes(id)}
+                  onChange={(e) =>
+                    onPick(e.target.checked ? [...chosen, id] : chosen.filter((c) => c !== id))
+                  }
+                />
+                <span className="flex-1">{prettyPath(leaf)}</span>
+                <span className="text-quiet tabular-nums">{counts.get(id) ?? 0}</span>
+              </label>
+              <input
+                aria-label={`What belongs under ${prettyPath(leaf)}`}
+                className="field sm:w-80!"
+                placeholder="What belongs here"
+                value={notes[id] ?? ''}
+                onChange={(e) => onNote(id, e.target.value)}
+              />
+            </li>
+          )
+        })}
+      </ul>
+      <div className="mt-2 flex gap-3">
+        <button type="button" className="btn" onClick={() => onPick(leaves.map(nodeId))}>
+          Choose all
+        </button>
+        <button type="button" className="btn" onClick={() => onPick([])}>
+          Choose none
+        </button>
+      </div>
+    </fieldset>
+  )
+}
+
+function CopyPrompt({
+  text,
+  disabled,
+  name = 'Copy prompt',
+  onCopy,
+}: {
+  text: string
+  disabled?: boolean
+  name?: string
+  onCopy?: () => void
+}) {
+  const [copied, setCopied] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(text)
+      setFailed(false)
+    } catch {
+      // Browsers only allow this on localhost and https.
+      setFailed(true)
+    }
+    onCopy?.()
+  }
+  return (
+    <div className="space-y-2">
+      <button
+        type="button"
+        className="btn btn-main"
+        disabled={disabled}
+        onClick={() => void copy()}
+      >
+        {copied === text ? 'Copied' : name}
+      </button>
+      {failed && (
+        <p role="alert">This browser didn’t allow copying. Select the text below and copy it.</p>
+      )}
+      {!disabled && (
+        <details open={failed || undefined}>
+          <summary className="w-fit font-medium text-quiet">Show the prompt</summary>
+          <textarea
+            readOnly
+            aria-label="Prompt text"
+            className="field mt-2 font-mono text-sm"
+            rows={12}
+            value={text}
+            onFocus={(e) => e.target.select()}
+          />
+        </details>
+      )}
+    </div>
+  )
+}
+
+function Review({
+  draft,
+  creating,
+  current,
+  onFollowUp,
+  onApply,
+  onClear,
+}: {
+  draft: Draft
+  creating: boolean
+  current: Project
+  onFollowUp: () => void
+  onApply: () => void
+  onClear: () => void
+}) {
+  const { project, added, problems, notes, followUp } = draft
+  const byLeaf = new Map<string, string[]>()
+  for (const e of added) byLeaf.set(nodeId(e.path), [...(byLeaf.get(nodeId(e.path)) ?? []), e.text])
+  const shown = project
+    ? leafPaths(project).filter((leaf) => creating || byLeaf.has(nodeId(leaf)))
+    : []
+  return (
+    <div className="space-y-4">
+      {followUp && (
+        <ProblemNote
+          problem={{
+            message: project
+              ? 'Some labels are short of messages.'
+              : 'This reply can’t be used yet.',
+            problems,
+          }}
+          action={
+            <div className="space-y-2">
+              <p>
+                {project
+                  ? 'Send this to the same chat and paste its answer in the new box. You can also carry on without it.'
+                  : 'Send this to the same chat, then paste the new answer in place of the old one.'}
+              </p>
+              <CopyPrompt text={followUp} name="Copy follow-up prompt" onCopy={onFollowUp} />
+            </div>
+          }
+        />
+      )}
+      {notes.length > 0 && (
+        <ul className="list-disc pl-5 text-quiet">
+          {notes.map((n) => (
+            <li key={n}>{n}</li>
+          ))}
+        </ul>
+      )}
+      {project && (
+        <>
+          <h3 className="font-semibold" role="status">
+            {creating
+              ? `${project.name}: ${shown.length} labels, ${added.length} messages`
+              : `${added.length} new messages`}
+          </h3>
+          <ul className="divide-y divide-line border-y border-line">
+            {shown.map((leaf) => {
+              const id = nodeId(leaf)
+              const texts = byLeaf.get(id) ?? []
+              const note = creating && project.brief?.notes[id]
+              return (
+                <li key={id}>
+                  <details>
+                    <summary className="py-2">
+                      <span className="font-medium">{prettyPath(leaf)}</span>
+                      <span className="ml-2 text-quiet tabular-nums">{texts.length}</span>
+                      {note && <span className="block pl-4 text-sm text-quiet">{note}</span>}
+                    </summary>
+                    <ul className="space-y-1 pb-3 pl-4">
+                      {texts.map((t) => (
+                        <li key={t} className="break-words">
+                          {t}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                </li>
+              )
+            })}
+          </ul>
+          {creating && (
+            <p className="text-quiet">
+              This replaces the open project, “{current.name || 'Untitled project'}”. Undo brings it
+              back.
+            </p>
+          )}
+        </>
+      )}
+      <div className="flex flex-wrap gap-3">
+        {project && (
+          <button type="button" className="btn btn-main" disabled={!added.length} onClick={onApply}>
+            {creating ? 'Create this classifier' : `Add ${added.length} messages`}
+          </button>
+        )}
+        <button type="button" className="btn" onClick={onClear}>
+          Clear
+        </button>
+      </div>
+    </div>
+  )
+}

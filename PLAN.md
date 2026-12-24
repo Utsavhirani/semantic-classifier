@@ -193,7 +193,8 @@ and are never stored, and request sizes are capped.
 3. **Playground.** Type a message and watch it **flow through the tree**: each node lights up with its confidence, and an escalation is shown as a red "→ LLM" exit. Shows the nearest training examples per step.
 4. **Evals.** Metric cards, per-block confusion matrices, the path-accuracy table, threshold sweep charts with draggable thresholds, and the misclassified list.
 5. **Runs.** History and side-by-side comparison.
-6. **Project.** Settings, project file, and the trained `.semclf` download plus a usage snippet.
+6. **Draft with AI.** Prompts to run in any AI chat, and a check of what comes back.
+7. **Project.** Settings, project file, and the trained `.semclf` download plus a usage snippet.
 
 Libraries: React Router, Zustand (state), `idb-keyval` (IndexedDB), Recharts (charts),
 React Flow (tree view), Tailwind (styling).
@@ -228,4 +229,51 @@ if r.escalated:
 | **5. UI: evals** ✅ | Evals page, sweep charts, misclassified → fix loop, Runs | full eval story works end to end |
 | **6. Containerize** ✅ | multi-stage Dockerfile (done early), docker-compose, GitHub Action that builds the image + runs tests | `docker compose up --build` serves the full app at localhost:8010, and CI passes on GitHub |
 | **7. Polish** ✅ | README with architecture diagram, results table, demo GIF, "what I learned" write-up | ready to link on resume |
+| **8. Copy-a-prompt** ✅ | describe a bot, get a prompt for any AI chat, paste the answer back; checks, preview and a follow-up prompt for fixes | a project made this way opens, trains and evaluates without hand-editing |
+| **9. Built-in AI** | the same prompts and checks run in the app with the user's own API key: description → labels → messages, with review at each step | a new classifier goes from a description to its first eval inside the app |
+| **10. Improve** | AI suggests messages for labels that get mixed up; multilingual embedding model | suggestions can be measured on an unchanged test set |
 | **Later** | choose a host and deploy, API embedders (BYO key), comparing embedders in evals, OOD detection, active learning suggestions | optional |
+
+---
+
+## 9. Version 2: AI-assisted classifiers (phases 8 to 10)
+
+Writing hundreds of example messages is the hardest part of using the workbench. Version 2 lets
+an AI draft them, while the user stays in charge of the labels, the data and the tuning.
+
+### Phase 8: copy-a-prompt (no API key)
+
+1. The user describes the bot: what it does, who writes to it, in which languages.
+2. The app builds a prompt with the file format, the rules for good data and that description.
+3. The user runs it in any AI chat and pastes the answer back.
+4. The app checks the answer and shows a preview before anything changes. If something is wrong,
+   it offers a follow-up prompt that lists the problems for the AI to fix.
+
+Three prompts: create a whole project, add training messages to weak labels, write test messages.
+
+Replies use plain text sections (`[orders/cancel]`, one message per line, `[end]`) instead of JSON.
+A reply that is cut off or has text around it can still be read, and the missing `[end]` shows that
+it was cut off. The description and a line on what belongs under each label are saved with the
+project, because the later prompts need them.
+
+### Phase 9: built-in AI
+
+Describe → review the labels → generate messages label by label → keep, edit or delete → tune.
+It reuses the prompts and checks from phase 8.
+
+- API keys stay in the browser and go only with each request. The server never saves or logs them.
+- Start with one provider behind a small interface, so others can be added.
+
+### Phase 10: improve
+
+- Suggest training messages that separate labels the evals show are mixed up.
+- Offer a multilingual embedding model. The current one is English-only.
+
+### Keeping the scores honest
+
+If one AI writes both sets, the messages sound alike and the score is inflated. So:
+
+- Test messages are written in a separate step with different instructions (typos, slang, vague or
+  mixed requests), and that step never sees the training messages.
+- Near-duplicates between the two sets are removed, in drafts and in file imports.
+- Results are labelled "tested on AI-written messages" until the user adds real ones.

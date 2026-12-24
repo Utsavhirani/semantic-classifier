@@ -1,6 +1,7 @@
 // Turn pasted text or a CSV/JSONL file into examples, reporting everything skipped.
 
 import type { Example, Path, Project } from '../api/types'
+import { SimilarIndex } from './similar'
 import { leafPaths, nodeId } from './tree'
 
 export const MAX_TEXT = 1000
@@ -8,12 +9,12 @@ export const MAX_TEXT = 1000
 export interface ImportResult {
   added: Example[]
   duplicates: number
-  /** Messages already in the other list. Sharing them would make test scores dishonest. */
+  /** Same or nearly the same as one in the other list, which would make test scores dishonest. */
   leaked: number
   errors: string[]
 }
 
-type Row = { line: number; text: string; path: Path | null; tags?: string[]; error?: string }
+export type Row = { line: number; text: string; path: Path | null; tags?: string[]; error?: string }
 
 /** RFC 4180 CSV: quoted fields may hold commas, line breaks and doubled quotes. */
 export function parseCsv(input: string): { line: number; cells: string[] }[] {
@@ -119,11 +120,24 @@ export function importExamples(
   format: ImportFormat,
   fallback: Path | null,
 ): ImportResult {
-  const rows = { text: textRows, csv: csvRows, jsonl: jsonlRows }[format](input)
+  return checkRows(
+    project,
+    target,
+    { text: textRows, csv: csvRows, jsonl: jsonlRows }[format](input),
+    fallback,
+  )
+}
+
+export function checkRows(
+  project: Project,
+  target: 'examples' | 'test_set',
+  rows: Row[],
+  fallback: Path | null,
+): ImportResult {
   const leaves = new Set(leafPaths(project).map(nodeId))
   const own = new Set(project[target].map((e) => normal(e.text)))
-  const other = new Set(
-    project[target === 'examples' ? 'test_set' : 'examples'].map((e) => normal(e.text)),
+  const other = new SimilarIndex(
+    project[target === 'examples' ? 'test_set' : 'examples'].map((e) => e.text),
   )
   const result: ImportResult = { added: [], duplicates: 0, leaked: 0, errors: [] }
   for (const row of rows) {
@@ -136,7 +150,7 @@ export function importExamples(
     else if (!path) fail('no label')
     else if (!leaves.has(nodeId(path))) fail(`unknown label “${nodeId(path)}”`)
     else if (own.has(normal(text))) result.duplicates++
-    else if (other.has(normal(text))) result.leaked++
+    else if (other.has(text)) result.leaked++
     else {
       own.add(normal(text))
       result.added.push({ text, path, tags: row.tags ?? [] })

@@ -1,0 +1,162 @@
+import { describe, expect, it } from 'vitest'
+import type { Brief, Project } from '../api/types'
+import {
+  AI_TAG,
+  checkMore,
+  checkNew,
+  createPrompt,
+  readReply,
+  testPrompt,
+  trainingPrompt,
+} from './drafting'
+import { importExamples } from './importing'
+import { SimilarIndex } from './similar'
+import * as t from './tree'
+
+const brief: Brief = { about: 'Shoe shop help', audience: '', languages: '', notes: {} }
+const GOOD = `Sure! Here it is:
+\`\`\`
+name: shoe-bot
+[labels]
+chat/greeting: says hello
+chat/thanks: says thank you
+orders: wants something done
+[chat/greeting]
+hi there
+- good morning
+[Chat / Thanks]
+1. thanks a lot
+"cheers mate"
+[orders]
+where are my shoes
+please cancel it: now
+[end]
+\`\`\`
+Let me know if you want more!`
+
+const made = () => checkNew(brief, 2, [GOOD]).project!
+
+describe('reading a reply', () => {
+  it('ignores text around the code block and list decoration', () => {
+    const r = readReply(GOOD)
+    expect(r.name).toBe('shoe-bot')
+    expect(r.cutOff).toBe(false)
+    expect(r.labels[0]).toEqual({ path: ['chat', 'greeting'], note: 'says hello' })
+    expect(r.messages.map((m) => m.text)).toEqual([
+      'hi there',
+      'good morning',
+      'thanks a lot',
+      'cheers mate',
+      'where are my shoes',
+      'please cancel it: now',
+    ])
+  })
+
+  it('reads the same without the code block, as chat pages often copy it', () => {
+    expect(readReply(GOOD.replace(/```/g, ''))).toEqual(readReply(GOOD))
+  })
+
+  it('drops the half-written last line of a reply that was cut off', () => {
+    const r = readReply('```\n[a]\none\ntwo\nthr')
+    expect(r.cutOff).toBe(true)
+    expect(r.messages.map((m) => m.text)).toEqual(['one', 'two'])
+    expect(readReply('```\n[a]\none\ntwo\n```').cutOff).toBe(false)
+  })
+})
+
+describe('a new classifier', () => {
+  it('becomes a valid project that survives saving', () => {
+    const d = checkNew(brief, 2, [GOOD])
+    expect(d).toMatchObject({ problems: [], notes: [], followUp: null })
+    expect(t.parseProject(JSON.stringify(d.project))).toEqual(d.project)
+    expect(t.leafPaths(d.project!).map(t.nodeId)).toEqual([
+      'chat/greeting',
+      'chat/thanks',
+      'orders',
+    ])
+    expect(t.emptyLeaves(d.project!)).toEqual([])
+    expect(d.project!.examples.every((e) => e.tags.includes(AI_TAG))).toBe(true)
+    expect(d.project!.brief!.notes['orders']).toBe('wants something done')
+  })
+
+  it('asks for the whole answer again when the labels cannot work', () => {
+    for (const bad of [
+      'I cannot do that.',
+      '[a/b]\nx\n[c]\ny\n[end]', // a has one label inside
+      '[a]\nx\n[end]',
+      '[root]\nx\n[b]\ny\n[end]',
+      '[labels]\na: x\nb: y\n[end]',
+    ]) {
+      const d = checkNew(brief, 1, [bad])
+      expect(d.project).toBeNull()
+      expect(d.followUp).toContain('whole answer again')
+    }
+  })
+
+  it('asks for what is missing and accepts it as a second reply', () => {
+    const short = '[labels]\na: x\nb: y\n[a]\none\ntwo\nthree\nfour\n[b]\nfi'
+    const d = checkNew(brief, 4, [short])
+    expect(d.followUp).toContain('- b: 4 more')
+    expect(d.followUp).not.toContain('- a:')
+    const fixed = checkNew(brief, 4, [short, '[b]\nfive\nsix\nseven\neight\n[end]'])
+    expect(fixed.followUp).toBeNull()
+    expect(fixed.added).toHaveLength(8)
+  })
+
+  it('leaves out messages filed under a label that is not in the list', () => {
+    const d = checkNew(brief, 1, [
+      '[labels]\na/x\na/y\nb\n[a]\nlost\n[a/x]\n1a\n[a/y]\n2b\n[b]\n3c\n[end]',
+    ])
+    expect(d.added).toHaveLength(3)
+    expect(d.notes.join()).toMatch(/“a” isn’t one of the final labels/)
+  })
+})
+
+describe('more messages', () => {
+  it('keeps near-repeats of training messages out of the test set', () => {
+    const reply = '[orders]\nWhere are my shoes?!\nwhere are my shoes pls\nparcel never came\n[end]'
+    const d = checkMore(made(), 'test_set', [['orders']], 1, [reply])
+    expect(d.added.map((e) => e.text)).toEqual(['parcel never came'])
+    expect(d.notes.join()).toMatch(/2 messages left out for being too close to a training/)
+  })
+
+  it('matches labels of projects that use capitals and spaces', () => {
+    const p: Project = { ...t.blankProject(), nodes: [t.newNode([], ['Big Deal', 'other'])], brief }
+    const d = checkMore(p, 'examples', [['Big Deal']], 1, ['[big deal]\nyo\n[end]'])
+    expect(d.added[0].path).toEqual(['Big Deal'])
+  })
+})
+
+describe('prompts', () => {
+  it('never show training messages to the test writer, or test messages to anyone', () => {
+    const p = { ...made(), test_set: [{ text: 'secret test', path: ['orders'], tags: [] }] }
+    const leaves = t.leafPaths(p)
+    expect(trainingPrompt(p, leaves, 5)).toContain('where are my shoes')
+    expect(trainingPrompt(p, leaves, 5)).not.toContain('secret test')
+    for (const e of [...p.examples, ...p.test_set])
+      expect(testPrompt(p, leaves, 5)).not.toContain(e.text)
+  })
+
+  it('carry the description and what belongs under each label', () => {
+    expect(createPrompt(brief, 7)).toMatch(/Shoe shop help[^]*Write 7 messages/)
+    expect(testPrompt(made(), [['orders']], 5)).toContain('- chat/greeting: says hello')
+  })
+})
+
+it('renaming a label keeps its description', () => {
+  const p = t.renameLabel(made(), ['chat'], 'talk')
+  expect(p.brief!.notes['talk/greeting']).toBe('says hello')
+})
+
+it('tells near-repeats from different messages', () => {
+  const index = new SimilarIndex(['cancel my order', 'मेरा ऑर्डर कहाँ है', '👍'])
+  expect(index.has('Cancel my order, please')).toBe(true)
+  expect(index.has('cancel my subscription')).toBe(false)
+  expect(index.has('मेरा ऑर्डर कहाँ है?')).toBe(true)
+  expect(index.has('👎')).toBe(false)
+})
+
+it('file imports skip near-repeats across the two sets too', () => {
+  const r = importExamples(made(), 'test_set', 'where are my shoes??', 'text', ['orders'])
+  expect(r).toMatchObject({ added: [], leaked: 1 })
+})

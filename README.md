@@ -51,7 +51,7 @@ logistic regression.
 ```mermaid
 flowchart LR
   subgraph Browser
-    UI[React workbench] <--> DB[(IndexedDB<br/>project and runs)]
+    UI[React workbench] <--> DB[(IndexedDB<br/>projects and runs)]
   end
   subgraph Container[One Docker container]
     API[FastAPI, stateless] --> LIB[semclf library]
@@ -62,7 +62,7 @@ flowchart LR
   API -->|.semclf file| BOT[Your bot, using<br/>the same library]
 ```
 
-- **The server stores nothing.** The browser keeps the project and sends it with each request, so
+- **The server stores nothing.** The browser keeps the projects and sends the open one with each request, so
   there is no database or login, and any copy of the server can answer.
 - **What you test is what you ship.** The workbench and a real bot run the same `semclf` library.
 - **Changing a threshold never retrains.** Trained models are cached by their training content,
@@ -113,16 +113,17 @@ weren't needed. [All tables and findings](docs/results.md) can be reproduced wit
 
 | Page | What you do there |
 |---|---|
+| Projects | keep several projects side by side: open files, rename, duplicate, download or delete them; switch between them from the sidebar |
 | Tree | add, rename, split, merge and remove labels; set each block's method and threshold, or ask for a suggested one |
 | Messages | manage training and test messages; paste them, or import CSV, JSONL or text |
 | Draft with AI | describe your bot and let an AI draft a new classifier, more training messages or test messages, with your own Groq key or by pasting a prompt into any AI chat |
 | Playground | send a message and watch its route, with scores, thresholds and the closest training messages |
 | Evals | live results on the test set: LLM share and cost, per-block accuracy and mix-ups, draggable thresholds, results by tag, and every wrong or escalated message with a way to fix it |
 | Runs | compare saved runs side by side and bring back a run's settings |
-| Project | name, embedding model, download/open the project file, download the trained classifier (`.semclf`) |
+| Settings | name, embedding model, download the project file, download the trained classifier (`.semclf`) |
 
-The project lives in the browser (IndexedDB), so download a copy to back it up. Every
-change can be undone. Moving a threshold re-runs the current message without retraining.
+Projects live in the browser (IndexedDB), so use "Download all" to back them up. Each has its own
+saved runs and undo history, and two tabs can work on different projects. Every change can be undone. Moving a threshold re-runs the current message without retraining.
 Training happens on its own when a message or an evaluation needs it. Light and dark themes follow the
 system until you pick one, and the app works on phones.
 Imports skip messages that are the same or nearly the same as one in the other set, so test

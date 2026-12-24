@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ProblemNote } from '../components/ui'
-import { percent } from '../lib/format'
+import { percent, when } from '../lib/format'
 import { blockIds, canReuse, reuseSettings, type Run } from '../lib/runs'
 import { findNode, prettyPath, ROOT_ID } from '../lib/tree'
 import { useStore } from '../store/project'
@@ -9,8 +9,6 @@ import { useRuns } from '../store/runs'
 import { useToast } from '../store/toast'
 
 const MAX = 4
-const when = (at: number) =>
-  new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 export function RunsPage() {
   const { runs, loaded, saveFailed, rename, remove, restore } = useRuns()

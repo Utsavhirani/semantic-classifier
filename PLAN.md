@@ -60,7 +60,7 @@ The runtime image contains no Node, no build tools and no pip cache. Only the bu
 ### Design decisions that keep future hosting cheap and portable
 - **One container.** FastAPI serves the API under `/api` and the built React app at `/`. One URL, no CORS issues.
 - **Light embedding runtime.** Use **`fastembed`** (ONNX Runtime) instead of PyTorch. Measured image: about 1.1 GB as Docker reports it (about 700 MB of content: Python deps 490 MB, model 65 MB), versus about 3 GB+ with PyTorch. The container starts in about 3 s and runs well on CPU. Possible later trim: replace scikit-learn and scipy (about 180 MB) with numpy code for logreg and metrics. Default model: `BAAI/bge-small-en-v1.5` (384-dim), baked into the image at build time.
-- **Stateless server.** The **browser owns the project** (stored in IndexedDB, with JSON import/export). Each request sends what it needs. The server only keeps an in-memory LRU cache of embeddings keyed by `(model, text-hash)`. This works on any host, including ones with ephemeral disks.
+- **Stateless server.** The **browser owns the projects** (stored in IndexedDB, with JSON import/export). Each request sends what it needs. The server only keeps an in-memory LRU cache of embeddings keyed by `(model, text-hash)`. This works on any host, including ones with ephemeral disks.
 - **API embeddings are bring-your-own-key.** The key is entered in the UI, sent per request, and never stored server-side.
 - **Config through env vars** (`PORT`, `SEMCLF_EMBED_MODEL`, `SEMCLF_STATIC_DIR`, `FASTEMBED_CACHE_PATH`), so moving hosts needs no code change.
 
@@ -194,7 +194,8 @@ and are never stored, and request sizes are capped.
 4. **Evals.** Metric cards, per-block confusion matrices, the path-accuracy table, threshold sweep charts with draggable thresholds, and the misclassified list.
 5. **Runs.** History and side-by-side comparison.
 6. **Draft with AI.** Labels and messages written by an AI, in the app or in any AI chat, checked before use.
-7. **Project.** Settings, project file, and the trained `.semclf` download plus a usage snippet.
+7. **Settings.** Name, embedding model, project file, and the trained `.semclf` download plus a usage snippet.
+8. **Projects.** All projects in this browser: open, rename, duplicate, download, delete. The sidebar switches between them.
 
 Libraries: React Router, Zustand (state), `idb-keyval` (IndexedDB), Recharts (charts),
 React Flow (tree view), Tailwind (styling).
@@ -231,7 +232,8 @@ if r.escalated:
 | **7. Polish** ✅ | README with architecture diagram, results table, demo GIF, "what I learned" write-up | ready to link on resume |
 | **8. Copy-a-prompt** ✅ | describe a bot, get a prompt for any AI chat, paste the answer back; checks, preview and a follow-up prompt for fixes | a project made this way opens, trains and evaluates without hand-editing |
 | **9. Built-in AI** ✅ | the same prompts and checks run in the app with the user's own API key: description → labels → messages, with review at each step | a new classifier goes from a description to its first eval inside the app |
-| **10. Better drafts** | the AI asks before it designs, labels follow what the bot does, a blind second look at test messages, a check for mixed-up labels | each step is kept only if it helps in a comparison with the old prompts |
+| **10. Better drafts** ✅ | the AI asks before it designs, labels follow what the bot does, a blind second look at test messages, a check for mixed-up labels | each step is kept only if it helps in a comparison with the old prompts |
+| **11. Several projects** ✅ | a project library in the browser; opening, drafting or starting a project never replaces another | projects saved by earlier versions move over unchanged, and two tabs can edit different projects at once |
 | **Later** | multilingual embedding model, choose a host and deploy, API embedders (BYO key), comparing embedders in evals, OOD detection, active learning suggestions | optional |
 
 ---

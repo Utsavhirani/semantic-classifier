@@ -51,6 +51,8 @@ interface State {
   checkFiling: (mode: Mode) => Promise<void>
   separate: (mode: Mode, pair: [Path, Path]) => Promise<void>
   stop: () => void
+  /** Stops drafting for the open project. A new classifier isn't tied to it and carries on. */
+  leaveProject: () => void
 }
 
 const KEY = 'semclf-groq-key'
@@ -259,6 +261,12 @@ export const useAi = create<State>()((set, get) => {
         const described = { ...project, brief: project.brief ?? emptyBrief() }
         addReply(mode, await send(separatePrompt(described, pair, 10), 1200))
       }),
+
+    leaveProject: () => {
+      const { run, error, stop } = get()
+      if (run && run.mode !== 'create') stop()
+      if (error && error.mode !== 'create') set({ error: null })
+    },
 
     stop: () => {
       abort?.abort()

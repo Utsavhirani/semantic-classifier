@@ -25,6 +25,8 @@ interface State {
   send: (text: string, expected: Path | null) => void
   finish: (sent: Sent, prediction: Prediction) => void
   clearResult: () => void
+  /** For another project, whose labels these messages don't belong to. */
+  reset: () => void
 }
 
 let nextId = 1
@@ -51,4 +53,5 @@ export const usePlayground = create<State>()((set) => ({
       }
     }),
   clearResult: () => set({ result: null }),
+  reset: () => set({ text: '', sent: null, result: null, recent: [] }),
 }))

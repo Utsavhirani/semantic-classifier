@@ -24,6 +24,7 @@ import { countExamples, emptyBrief, leafPaths, nodeId, prettyPath } from '../lib
 import { useAi } from '../store/ai'
 import { useDraft } from '../store/draft'
 import { toProblem, useStore, type Problem } from '../store/project'
+import { useToast } from '../store/toast'
 
 const INTRO: Record<Mode, string> = {
   create:
@@ -91,9 +92,8 @@ export function DraftPage() {
     stop()
     setWork(mode, { replies: [''], picked: null, changes: {}, filed: {} })
     if (creating) {
-      edit('Create a classifier with AI', () => next!, {
-        toast: `Created ${next!.name} with ${added.length} messages`,
-      })
+      const [name] = useStore.getState().add([next!])
+      useToast.getState().show(`Created ${name} with ${added.length} messages`)
       setMode('test_set')
       window.scrollTo(0, 0)
     } else
@@ -591,8 +591,7 @@ function Review({
           )}
           {creating && (
             <p className="text-quiet">
-              This replaces the open project, “{current.name || 'Untitled project'}”. Undo brings it
-              back.
+              This adds a new project. “{current.name || 'Untitled project'}” stays as it is.
             </p>
           )}
         </>

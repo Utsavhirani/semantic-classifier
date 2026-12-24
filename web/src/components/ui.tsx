@@ -159,11 +159,13 @@ export function Segmented<T extends string>({
 
 export function FileButton({
   accept,
-  onFile,
+  multiple,
+  onFiles,
   children,
 }: {
   accept: string
-  onFile: (file: File) => void
+  multiple?: boolean
+  onFiles: (files: File[]) => void
   children: ReactNode
 }) {
   return (
@@ -173,11 +175,12 @@ export function FileButton({
         type="file"
         className="sr-only"
         accept={accept}
+        multiple={multiple}
         onChange={(e) => {
-          const file = e.target.files?.[0]
+          const files = [...(e.target.files ?? [])]
           // Lets the same file be chosen again after it is corrected.
           e.target.value = ''
-          if (file) onFile(file)
+          if (files.length) onFiles(files)
         }}
       />
     </label>

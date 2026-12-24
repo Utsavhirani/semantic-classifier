@@ -2,17 +2,13 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import type { EmbedderInfo } from '../api/types'
-import { Field, FileButton, ProblemNote } from '../components/ui'
-import { fileName, saveFile } from '../lib/format'
-import { parseProject } from '../lib/tree'
-import { useDraft } from '../store/draft'
+import { Field, ProblemNote } from '../components/ui'
+import { downloadProject, fileName, saveFile } from '../lib/format'
 import { toProblem, useStore, type Problem } from '../store/project'
 
 export function ProjectPage() {
   const project = useStore((s) => s.project)!
   const edit = useStore((s) => s.edit)
-  const loadSample = useStore((s) => s.loadSample)
-  const startBlank = useStore((s) => s.startBlank)
   const [embedders, setEmbedders] = useState<EmbedderInfo[]>([])
   const [error, setError] = useState<Problem | null>(null)
   const [note, setNote] = useState<string | null>(null)
@@ -31,17 +27,6 @@ export function ProjectPage() {
       setError(toProblem(e))
     }
   }
-  const open = (file: File) => {
-    void attempt(`Opened ${file.name}. Undo brings the previous project back.`, async () => {
-      const next = parseProject(await file.text())
-      edit('Open a project', () => next)
-    })
-  }
-  const download = () =>
-    saveFile(
-      new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' }),
-      `${fileName(project.name)}.json`,
-    )
   const [exporting, setExporting] = useState(false)
   const classifierFile = `${fileName(project.name)}.semclf`
   const exportClassifier = async () => {
@@ -59,9 +44,9 @@ export function ProjectPage() {
 
   return (
     <div className="grid max-w-4xl gap-6 md:grid-cols-2">
-      <h1 className="sr-only">Project</h1>
+      <h1 className="sr-only">Settings</h1>
       <section className="sheet space-y-4">
-        <h2 className="title">Settings</h2>
+        <h2 className="title">Project settings</h2>
         <Field label="Project name">
           <input
             className="field"
@@ -104,41 +89,16 @@ export function ProjectPage() {
       <section className="sheet space-y-3">
         <h2 className="title">Project file</h2>
         <p className="text-quiet">
-          Your project is saved in this browser only. Download a copy to back it up or move it.
+          Projects are saved in this browser only. Download a copy to back this one up or move it.
         </p>
-        <div className="flex flex-wrap gap-3">
-          <button type="button" className="btn btn-main" onClick={download}>
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" className="btn btn-main" onClick={() => downloadProject(project)}>
             Download project
           </button>
-          <FileButton accept=".json" onFile={open}>
-            Open a project
-          </FileButton>
-        </div>
-        <div className="flex flex-wrap gap-3 border-t border-line pt-3">
-          <button
-            type="button"
-            className="btn"
-            onClick={() =>
-              attempt('Loaded the sample. Undo brings the previous project back.', loadSample)
-            }
-          >
-            Load the sample
-          </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={() =>
-              attempt('Started a blank project. Undo brings the previous one back.', startBlank)
-            }
-          >
-            Start blank
-          </button>
-          <Link className="btn" to="/draft" onClick={() => useDraft.getState().setMode('create')}>
-            Draft one with AI
+          <Link className="link" to="/projects">
+            All projects
           </Link>
         </div>
-        {note && <p role="status">{note}</p>}
-        {error && <ProblemNote problem={error} />}
       </section>
       <section className="sheet min-w-0 space-y-3 md:col-span-2">
         <h2 className="title">Use it in your bot</h2>
@@ -154,6 +114,8 @@ export function ProjectPage() {
         >
           {exporting ? 'Preparing…' : 'Download classifier'}
         </button>
+        {note && <p role="status">{note}</p>}
+        {error && <ProblemNote problem={error} />}
         <pre className="overflow-x-auto rounded-lg bg-side p-4 text-sm">{`# pip install ./core
 from semclf import HierarchicalClassifier
 

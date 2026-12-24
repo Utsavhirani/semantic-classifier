@@ -1,49 +1,58 @@
 import { useMemo, useState } from 'react'
 import type { Brief, Path, Project } from '../api/types'
+import { BuiltIn } from '../components/BuiltIn'
 import { Field, ProblemNote, Segmented } from '../components/ui'
 import {
+  changeMessage,
   checkMore,
   checkNew,
   createPrompt,
+  targetsFor,
   testPrompt,
   trainingPrompt,
   type Draft,
+  type Mode,
 } from '../lib/drafting'
-import { countExamples, emptyBrief, leafPaths, MIN_EXAMPLES, nodeId, prettyPath } from '../lib/tree'
-import { useDraft, type Mode } from '../store/draft'
+import { countExamples, emptyBrief, leafPaths, nodeId, prettyPath } from '../lib/tree'
+import { useAi } from '../store/ai'
+import { useDraft } from '../store/draft'
 import { useStore } from '../store/project'
 
 const INTRO: Record<Mode, string> = {
   create:
-    'Describe your bot, and an AI chat you already use can propose the labels and write the first training messages.',
+    'Describe your bot, and an AI can propose the labels and write the first training messages.',
   examples: 'Get more training messages for the labels that need them.',
   test_set:
-    'Get messages to test with. Start a new chat for this: an AI that remembers writing the training messages will repeat itself, and the score will look better than it is.',
+    'Get messages to test with. The AI is never shown your training messages, because copying them would make the score look better than it is.',
 }
-const ENOUGH: Record<Mode, number> = { create: 0, examples: MIN_EXAMPLES, test_set: 5 }
 
 export function DraftPage() {
   const project = useStore((s) => s.project)!
   const edit = useStore((s) => s.edit)
-  const { mode, setMode, setWork, setBrief } = useDraft()
+  const { mode, way, setMode, setWay, setWork, setBrief } = useDraft()
+  const running = useAi((s) => s.run !== null)
+  const stop = useAi((s) => s.stop)
   const work = useDraft((s) => s.work[mode])
   const newBrief = useDraft((s) => s.brief)
   const creating = mode === 'create'
   const brief = creating ? newBrief : (project.brief ?? emptyBrief())
-  const { perLabel, replies } = work
+  const { perLabel, replies, changes } = work
 
   const leaves = useMemo(() => leafPaths(project), [project])
   const counts = useMemo(
     () => countExamples(mode === 'test_set' ? project.test_set : project.examples),
     [project, mode],
   )
-  const targets = useMemo(() => {
-    if (work.picked) return leaves.filter((l) => work.picked!.includes(nodeId(l)))
-    const weak = leaves.filter((l) => (counts.get(nodeId(l)) ?? 0) < ENOUGH[mode])
-    return weak.length ? weak : leaves
-  }, [work.picked, leaves, counts, mode])
+  const targets = useMemo(
+    () => (mode === 'create' ? [] : targetsFor(project, mode, work.picked)),
+    [project, mode, work.picked],
+  )
 
-  const ready = brief.about.trim() !== '' && (creating || targets.length > 0)
+  const blocked = !brief.about.trim()
+    ? 'Say what the bot does first.'
+    : !creating && !targets.length
+      ? 'Choose at least one label first.'
+      : null
   const prompt = useMemo(() => {
     if (creating) return createPrompt(brief, perLabel)
     const described = { ...project, brief }
@@ -56,9 +65,9 @@ export function DraftPage() {
     const pasted = replies.filter((r) => r.trim())
     if (!pasted.length) return null
     return creating
-      ? checkNew(brief, perLabel, pasted)
-      : checkMore(project, mode, targets, perLabel, pasted)
-  }, [replies, creating, mode, brief, project, targets, perLabel])
+      ? checkNew(brief, perLabel, pasted, changes)
+      : checkMore(project, mode, targets, perLabel, pasted, changes)
+  }, [replies, changes, creating, mode, brief, project, targets, perLabel])
 
   const changeBrief = (patch: Partial<Brief>) => {
     if (creating) setBrief(patch)
@@ -72,7 +81,8 @@ export function DraftPage() {
       )
   }
   const apply = ({ project: next, added }: Draft) => {
-    setWork(mode, { replies: [''], picked: null })
+    stop()
+    setWork(mode, { replies: [''], picked: null, changes: {} })
     if (creating) {
       edit('Create a classifier with AI', () => next!, {
         toast: `Created ${next!.name} with ${added.length} messages`,
@@ -161,15 +171,31 @@ export function DraftPage() {
         </Field>
       </section>
 
-      <section className="sheet space-y-3">
-        <h2 className="title">2. Run the prompt in an AI chat</h2>
-        <CopyPrompt key={mode} text={prompt} disabled={!ready} />
-        {!ready && (
-          <p className="text-quiet">
-            {brief.about.trim()
-              ? 'Choose at least one label first.'
-              : 'Say what the bot does first.'}
-          </p>
+      <section className="sheet space-y-4">
+        <h2 className="title">2. Let the AI write</h2>
+        <div className="max-w-md">
+          <Segmented
+            label="Which AI to use"
+            options={[
+              { id: 'chat', name: 'My own AI chat' },
+              { id: 'builtin', name: 'Groq, in this app' },
+            ]}
+            value={way}
+            onChange={setWay}
+          />
+        </div>
+        {way === 'builtin' ? (
+          <BuiltIn mode={mode} blocked={blocked} />
+        ) : (
+          <>
+            <CopyPrompt key={mode} text={prompt} disabled={!!blocked} />
+            {blocked && <p className="text-quiet">{blocked}</p>}
+            {mode === 'test_set' && (
+              <p className="text-sm text-quiet">
+                Start a new chat for this one, so the AI doesn’t remember the training messages.
+              </p>
+            )}
+          </>
         )}
         {mode === 'examples' && project.examples.length > 0 && (
           <p className="text-sm text-quiet">
@@ -178,36 +204,50 @@ export function DraftPage() {
         )}
       </section>
 
-      <section className="sheet space-y-3">
-        <h2 className="title">3. Paste the reply</h2>
-        {replies.map((reply, i) => (
-          <textarea
-            key={i}
-            aria-label={i ? `Follow-up reply ${i}` : 'Reply from the AI'}
-            className="field font-mono text-sm"
-            rows={i ? 5 : 8}
-            placeholder={i ? 'Paste the follow-up reply here' : 'Paste the whole reply here'}
-            value={reply}
-            onChange={(e) =>
-              setWork(mode, { replies: replies.map((r, j) => (j === i ? e.target.value : r)) })
-            }
-          />
-        ))}
-        {draft && (
-          <Review
-            draft={draft}
-            creating={creating}
-            current={project}
-            onFollowUp={() => {
-              // New messages are added to the first reply. A broken answer is replaced by hand.
-              if (draft.project && replies[replies.length - 1].trim())
-                setWork(mode, { replies: [...replies, ''] })
-            }}
-            onApply={() => apply(draft)}
-            onClear={() => setWork(mode, { replies: [''] })}
-          />
-        )}
-      </section>
+      {(way === 'chat' || draft?.project) && (
+        <section className="sheet space-y-3">
+          <h2 className="title">{way === 'chat' ? '3. Paste the reply' : '3. Review'}</h2>
+          {way === 'chat' &&
+            replies.map((reply, i) => (
+              <textarea
+                key={i}
+                aria-label={i ? `Follow-up reply ${i}` : 'Reply from the AI'}
+                className="field font-mono text-sm"
+                rows={i ? 5 : 8}
+                placeholder={i ? 'Paste the follow-up reply here' : 'Paste the whole reply here'}
+                value={reply}
+                onChange={(e) =>
+                  setWork(mode, { replies: replies.map((r, j) => (j === i ? e.target.value : r)) })
+                }
+              />
+            ))}
+          {draft && (
+            <Review
+              draft={draft}
+              creating={creating}
+              current={project}
+              busy={running}
+              onFollowUp={
+                way === 'chat'
+                  ? () => {
+                      // New messages are added to the first reply. A broken answer is replaced by hand.
+                      if (draft.project && replies[replies.length - 1].trim())
+                        setWork(mode, { replies: [...replies, ''] })
+                    }
+                  : null
+              }
+              onChange={(path, shown, next) =>
+                setWork(mode, { changes: changeMessage(changes, path, shown, next) })
+              }
+              onApply={() => apply(draft)}
+              onClear={() => {
+                stop()
+                setWork(mode, { replies: [''], changes: {} })
+              }}
+            />
+          )}
+        </section>
+      )}
     </div>
   )
 }
@@ -332,14 +372,19 @@ function Review({
   draft,
   creating,
   current,
+  busy,
   onFollowUp,
+  onChange,
   onApply,
   onClear,
 }: {
   draft: Draft
   creating: boolean
   current: Project
-  onFollowUp: () => void
+  busy: boolean
+  /** Null when the app writes the missing messages itself. */
+  onFollowUp: (() => void) | null
+  onChange: (path: Path, shown: string, next: string | null) => void
   onApply: () => void
   onClear: () => void
 }) {
@@ -351,7 +396,7 @@ function Review({
     : []
   return (
     <div className="space-y-4">
-      {followUp && (
+      {followUp && !busy && (
         <ProblemNote
           problem={{
             message: project
@@ -360,14 +405,16 @@ function Review({
             problems,
           }}
           action={
-            <div className="space-y-2">
-              <p>
-                {project
-                  ? 'Send this to the same chat and paste its answer in the new box. You can also carry on without it.'
-                  : 'Send this to the same chat, then paste the new answer in place of the old one.'}
-              </p>
-              <CopyPrompt text={followUp} name="Copy follow-up prompt" onCopy={onFollowUp} />
-            </div>
+            onFollowUp && (
+              <div className="space-y-2">
+                <p>
+                  {project
+                    ? 'Send this to the same chat and paste its answer in the new box. You can also carry on without it.'
+                    : 'Send this to the same chat, then paste the new answer in place of the old one.'}
+                </p>
+                <CopyPrompt text={followUp} name="Copy follow-up prompt" onCopy={onFollowUp} />
+              </div>
+            )
           }
         />
       )}
@@ -400,8 +447,23 @@ function Review({
                     </summary>
                     <ul className="space-y-1 pb-3 pl-4">
                       {texts.map((t) => (
-                        <li key={t} className="break-words">
-                          {t}
+                        <li key={t} className="flex items-center gap-2">
+                          <input
+                            aria-label={`Message in ${prettyPath(leaf)}`}
+                            className="field border-transparent! hover:border-edge!"
+                            defaultValue={t}
+                            onBlur={(e) =>
+                              e.target.value.trim() !== t && onChange(leaf, t, e.target.value)
+                            }
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-quiet"
+                            aria-label={`Delete “${t}”`}
+                            onClick={() => onChange(leaf, t, null)}
+                          >
+                            Delete
+                          </button>
                         </li>
                       ))}
                     </ul>
@@ -420,7 +482,12 @@ function Review({
       )}
       <div className="flex flex-wrap gap-3">
         {project && (
-          <button type="button" className="btn btn-main" disabled={!added.length} onClick={onApply}>
+          <button
+            type="button"
+            className="btn btn-main"
+            disabled={!added.length || busy}
+            onClick={onApply}
+          >
             {creating ? 'Create this classifier' : `Add ${added.length} messages`}
           </button>
         )}

@@ -12,7 +12,7 @@ On 185 test messages the shipped setup **handles 75.7% without an LLM, with no w
 in about 10 ms each on a CPU. The other 24.3% would go to the LLM.
 
 The LLM itself is simulated: the app shows and counts the messages that would be sent to one, but
-never calls one.
+never sends them. (An AI can optionally help you [write the training data](#drafting-with-ai).)
 
 ## Try it
 
@@ -24,7 +24,8 @@ cd semantic-classifier
 docker compose up --build    # http://localhost:8010  (SEMCLF_PORT=9000 to change)
 ```
 
-The first build downloads the embedding model. After that the app runs offline and needs no API key.
+The first build downloads the embedding model. After that the app runs offline and needs no API key, apart from the optional
+AI drafting.
 
 ## How it works
 
@@ -114,7 +115,7 @@ weren't needed. [All tables and findings](docs/results.md) can be reproduced wit
 |---|---|
 | Tree | add, rename, split, merge and remove labels; set each block's method and threshold, or ask for a suggested one |
 | Messages | manage training and test messages; paste them, or import CSV, JSONL or text |
-| Draft with AI | describe your bot, copy a prompt into any AI chat, and paste the reply back to get a new classifier, more training messages or test messages |
+| Draft with AI | describe your bot and let an AI draft a new classifier, more training messages or test messages, with your own Groq key or by pasting a prompt into any AI chat |
 | Playground | send a message and watch its route, with scores, thresholds and the closest training messages |
 | Evals | live results on the test set: LLM share and cost, per-block accuracy and mix-ups, draggable thresholds, results by tag, and every wrong or escalated message with a way to fix it |
 | Runs | compare saved runs side by side and bring back a run's settings |
@@ -130,9 +131,16 @@ training for the same reason, and Runs flags runs that used different test messa
 
 ### Drafting with AI
 
-Writing hundreds of messages by hand is the slowest part, so an AI chat can draft them. The app
-needs no API key: it writes the prompt, you run it wherever you like, and it checks the reply.
-You see a preview before anything changes, and a follow-up prompt if labels are missing messages.
+Writing hundreds of messages by hand is the slowest part, so an AI can draft them. There are two ways:
+
+- **In the app**, with a free [Groq](https://console.groq.com/keys) API key. It suggests labels for
+  you to correct, then writes messages for them. Your browser sends the key straight to Groq, never
+  to the app's server. A free key allows about 70 messages a minute, so a new classifier takes a few
+  minutes; the app waits out the limit by itself.
+- **In any AI chat**, without a key. Copy the prompt, paste the reply back, and get a follow-up
+  prompt if labels are missing messages.
+
+Either way you review, edit or delete the messages before anything changes.
 
 AI-written data flatters itself, so test messages come from a separate prompt that never shows the
 training messages, and Evals says when a score rests on AI-written messages only.

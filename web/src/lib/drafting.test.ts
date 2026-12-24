@@ -6,6 +6,7 @@ import {
   checkNew,
   createPrompt,
   readReply,
+  unnest,
   testPrompt,
   trainingPrompt,
 } from './drafting'
@@ -159,4 +160,24 @@ it('tells near-repeats from different messages', () => {
 it('file imports skip near-repeats across the two sets too', () => {
   const r = importExamples(made(), 'test_set', 'where are my shoes??', 'text', ['orders'])
   expect(r).toMatchObject({ added: [], leaked: 1 })
+})
+
+it('reads a label list without its [labels] line, and ignores stray brackets', () => {
+  const r = readReply('```\nname: x\na/b: one\n[\nc: two\n]\n[end]\n```\nNote: hope this helps')
+  expect(r.labels.map((l) => t.nodeId(l.path))).toEqual(['a/b', 'c'])
+})
+
+it('lifts labels that are nested alone', () => {
+  const lift = (...ids: string[]) => unnest(ids.map((i) => i.split('/'))).map(t.nodeId)
+  expect(lift('chat/hi', 'chat/bye', 'billing/insurance')).toEqual([
+    'chat/hi',
+    'chat/bye',
+    'billing',
+  ])
+  expect(lift('all/a', 'all/b')).toEqual(['a', 'b'])
+  expect(lift('a/b/c', 'd')).toEqual(['a', 'd'])
+  expect(lift('a/b/x', 'a/b/y', 'd')).toEqual(['a/x', 'a/y', 'd'])
+  expect(lift('a')).toEqual(['a'])
+  expect(lift('hours/other', 'other')).toEqual(['hours', 'other'])
+  expect(lift('a/x', 'a/y', 'b/x', 'b/y')).toEqual(['a/x', 'a/y', 'b/x', 'b/y'])
 })

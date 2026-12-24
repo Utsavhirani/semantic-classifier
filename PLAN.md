@@ -193,7 +193,7 @@ and are never stored, and request sizes are capped.
 3. **Playground.** Type a message and watch it **flow through the tree**: each node lights up with its confidence, and an escalation is shown as a red "→ LLM" exit. Shows the nearest training examples per step.
 4. **Evals.** Metric cards, per-block confusion matrices, the path-accuracy table, threshold sweep charts with draggable thresholds, and the misclassified list.
 5. **Runs.** History and side-by-side comparison.
-6. **Draft with AI.** Prompts to run in any AI chat, and a check of what comes back.
+6. **Draft with AI.** Labels and messages written by an AI, in the app or in any AI chat, checked before use.
 7. **Project.** Settings, project file, and the trained `.semclf` download plus a usage snippet.
 
 Libraries: React Router, Zustand (state), `idb-keyval` (IndexedDB), Recharts (charts),
@@ -230,7 +230,7 @@ if r.escalated:
 | **6. Containerize** ✅ | multi-stage Dockerfile (done early), docker-compose, GitHub Action that builds the image + runs tests | `docker compose up --build` serves the full app at localhost:8010, and CI passes on GitHub |
 | **7. Polish** ✅ | README with architecture diagram, results table, demo GIF, "what I learned" write-up | ready to link on resume |
 | **8. Copy-a-prompt** ✅ | describe a bot, get a prompt for any AI chat, paste the answer back; checks, preview and a follow-up prompt for fixes | a project made this way opens, trains and evaluates without hand-editing |
-| **9. Built-in AI** | the same prompts and checks run in the app with the user's own API key: description → labels → messages, with review at each step | a new classifier goes from a description to its first eval inside the app |
+| **9. Built-in AI** ✅ | the same prompts and checks run in the app with the user's own API key: description → labels → messages, with review at each step | a new classifier goes from a description to its first eval inside the app |
 | **10. Improve** | AI suggests messages for labels that get mixed up; multilingual embedding model | suggestions can be measured on an unchanged test set |
 | **Later** | choose a host and deploy, API embedders (BYO key), comparing embedders in evals, OOD detection, active learning suggestions | optional |
 
@@ -261,8 +261,23 @@ project, because the later prompts need them.
 Describe → review the labels → generate messages label by label → keep, edit or delete → tune.
 It reuses the prompts and checks from phase 8.
 
-- API keys stay in the browser and go only with each request. The server never saves or logs them.
-- Start with one provider behind a small interface, so others can be added.
+- The browser calls the provider directly, so the API key never reaches our server. It is forgotten
+  when the tab closes, unless the user chooses to keep it.
+- One provider for now: Groq, with `qwen/qwen3.8-27b`. The model can be changed in the app, because
+  it is a preview that may be withdrawn. Copy-a-prompt always works as the fallback.
+
+The design follows the limits measured on a free key (`scripts/probe_groq.py`, December 2026):
+
+| Limit | What the app does |
+|---|---|
+| 1,000 output tokens a minute | asks for about 60 messages at a time, waits and continues on its own |
+| 100 requests a day | puts several labels in one request; a classifier with tests takes about 10 |
+| 7,000 input tokens a minute | keeps prompts short |
+| Thinking uses the same output tokens | turns it off; on the label step it used 1,556 tokens and followed the format no better |
+| Browsers can't read the limit headers | reads the wait time from the error text |
+
+Every finished request is kept, so stopping or reaching a limit loses nothing. Labels that come
+back short are topped up once automatically.
 
 ### Phase 10: improve
 

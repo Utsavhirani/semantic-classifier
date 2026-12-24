@@ -5,9 +5,20 @@
 
 import type { Brief, Example, Path, Project } from '../api/types'
 import { checkRows, MAX_TEXT } from './importing'
-import { blankProject, cleanLabel, leafPaths, newNode, nodeId, ROOT_ID } from './tree'
+import {
+  blankProject,
+  cleanLabel,
+  countExamples,
+  leafPaths,
+  MIN_EXAMPLES,
+  newNode,
+  nodeId,
+  ROOT_ID,
+  startsWith,
+} from './tree'
 
 export type Target = 'examples' | 'test_set'
+export type Mode = 'create' | Target
 
 /** Marks messages an AI wrote, so results can say what they were tested on. */
 export const AI_TAG = 'ai-written'
@@ -29,22 +40,47 @@ const FORMAT_RULES = `- Put the whole answer in one code block, with nothing bef
 - Finish with a line that says [end].`
 
 const WRITING_RULES = `- Write what a customer would really type, not a description of it.
-- Vary the length, wording, tone and sentence type. Don't reuse one sentence with a word swapped.
+- Make about a third of each label's messages very short, one to four words, the way people type on a phone: no punctuation, sometimes a typo. Not every message is a full question.
+- Vary the wording and tone of the rest. Don't reuse one sentence with a word swapped.
 - Every message must clearly belong to its label and to no other label.
 - Invent any names, order numbers and amounts. Never use real personal data.
 - Keep each message under 300 characters.`
+
+const LABEL_RULES = `Labels:
+- Labels form a tree. A path like orders/cancel means "cancel" inside "orders".
+- Cover everything people are likely to send, including messages that need no real work (greetings, thanks, small talk). Keep those under one top label, and messages that need work under one or more others.
+- Use 5 to 15 final labels, at most 3 levels deep. Any label that is split needs at least two labels inside it.
+- Labels must not overlap: two people should file the same message in the same place. If two would often be confused, make them one label.
+- Use short lowercase names with underscores, such as payment_failed.`
+
+/** Only the labels, so they can be reviewed before any message is written. */
+export function labelsPrompt(brief: Brief): string {
+  return `I'm building a text classifier that sorts the messages a chatbot receives. Design its labels.
+
+${about(brief)}
+
+${LABEL_RULES}
+
+Answer with one code block and nothing else: a name, then every final label with one line on what belongs there and, where two could be confused, what doesn't.
+
+\`\`\`
+name: short-project-name
+[labels]
+chat/greeting: says hello and asks for nothing
+chat/thanks: only says thank you
+orders/cancel: wants to stop an order
+[end]
+\`\`\`
+
+The labels above only show the format. Choose the ones this bot needs.`
+}
 
 export function createPrompt(brief: Brief, perLabel: number): string {
   return `I'm building a text classifier that sorts the messages a chatbot receives. Design its labels and write training messages for them.
 
 ${about(brief)}
 
-Labels:
-- Labels form a tree. A path like orders/cancel means "cancel" inside "orders".
-- Cover everything people are likely to send, including messages that need no real work (greetings, thanks, small talk). Keep those under one top label, and messages that need work under one or more others.
-- Use 5 to 15 final labels, at most 3 levels deep. Any label that is split needs at least two labels inside it.
-- Labels must not overlap: two people should file the same message in the same place.
-- Use short lowercase names with underscores, such as payment_failed.
+${LABEL_RULES}
 
 Messages:
 - Write ${perLabel} messages for every final label.
@@ -182,6 +218,7 @@ export function readReply(input: string): Reply {
   const useFence = inside.some((l) => HEADING.test(l.trim()))
   const reply: Reply = { name: '', labels: [], messages: [], cutOff: false }
   let section: Path | 'labels' | null = null
+  let ended = false
   let lastIsMessage = false
   for (const raw of useFence ? inside : all) {
     const line = raw.trim()
@@ -190,11 +227,17 @@ export function readReply(input: string): Reply {
     if (heading) {
       lastIsMessage = false
       const lower = heading.toLowerCase()
+      ended ||= lower === 'end'
       section = lower === 'end' ? null : lower === 'labels' ? 'labels' : cleanPath(heading)
-    } else if (section === 'labels') {
+    } else if (
+      section === 'labels' ||
+      (!section && !ended && reply.name && /^[^:]+: /.test(line))
+    ) {
+      // Some models go from the name straight to the list, without the [labels] line.
       const [, id, note] = /^([^:]+)(?::\s*(.*))?$/.exec(cleanLine(line)) ?? []
       const path = cleanPath(id ?? '')
-      if (path.length) reply.labels.push({ path, note: note ?? '' })
+      if (path.length && path.every((l) => /[\p{L}\p{N}]/u.test(l)))
+        reply.labels.push({ path, note: note ?? '' })
     } else if (section) {
       const text = cleanLine(line)
       if (text) reply.messages.push({ path: section, text })
@@ -220,6 +263,23 @@ export interface Draft {
   notes: string[]
   /** Asks the AI to fix the problems. Null when there are none. */
   followUp: string | null
+  /** Labels that got less than half of what was asked for, and how many more they need. */
+  missing: { path: Path; more: number }[]
+}
+
+/** Edits made while reviewing: the new text, or null for a deleted message. */
+export type Changes = Record<string, string | null>
+
+/** `shown` may itself be the result of an earlier edit. */
+export function changeMessage(
+  changes: Changes,
+  path: Path,
+  shown: string,
+  next: string | null,
+): Changes {
+  const prefix = `${nodeId(path)}\n`
+  const earlier = Object.keys(changes).find((k) => k.startsWith(prefix) && changes[k] === shown)
+  return { ...changes, [earlier ?? prefix + shown]: next?.trim() || null }
 }
 
 const messages = (n: number) => `${n} ${n === 1 ? 'message' : 'messages'}`
@@ -230,6 +290,7 @@ function fillIn(
   wanted: Path[],
   perLabel: number,
   replies: Reply[],
+  changes: Changes,
 ): Draft {
   // Projects made elsewhere may use capitals or spaces, which replies are cleaned of.
   const leaves = new Map(leafPaths(project).map((p) => [nodeId(p.map(cleanLabel)), p]))
@@ -237,8 +298,11 @@ function fillIn(
   let long = 0
   const rows = replies
     .flatMap((r) => r.messages)
-    .flatMap(({ path, text }, i) => {
+    .flatMap(({ path, text: written }, i) => {
       const leaf = leaves.get(nodeId(path))
+      const change = leaf && changes[`${nodeId(leaf)}\n${written}`]
+      if (change === null) return []
+      const text = change ?? written
       if (!leaf) unknown.set(nodeId(path), (unknown.get(nodeId(path)) ?? 0) + 1)
       else if (text.length > MAX_TEXT) long++
       else return [{ line: i + 1, text, path: leaf, tags: [AI_TAG] }]
@@ -249,7 +313,7 @@ function fillIn(
   const got = new Map<string, number>()
   for (const e of added) got.set(nodeId(e.path), (got.get(nodeId(e.path)) ?? 0) + 1)
   const short = wanted
-    .map((path) => ({ id: nodeId(path), got: got.get(nodeId(path)) ?? 0 }))
+    .map((path) => ({ path, id: nodeId(path), got: got.get(nodeId(path)) ?? 0 }))
     .filter((s) => s.got < perLabel / 2)
 
   const notes: string[] = []
@@ -278,10 +342,15 @@ ${answerShape([short[0].id.split('/')])}`
     problems,
     notes,
     followUp,
+    missing: short.map((s) => ({ path: s.path, more: perLabel - s.got })),
   }
 }
 
-export function checkNew(brief: Brief, perLabel: number, texts: string[]): Draft {
+/** The project the labels in the replies describe, without its messages. */
+export function readPlan(
+  brief: Brief,
+  texts: string[],
+): { project: Project | null; problems: string[]; replies: Reply[] } {
   const replies = texts.map(readReply)
   const listed = replies.flatMap((r) => r.labels)
   const used = replies.flatMap((r) => r.messages.map((m) => m.path))
@@ -301,7 +370,6 @@ export function checkNew(brief: Brief, perLabel: number, texts: string[]): Draft
   const problems: string[] = []
   if (!paths.length)
     problems.push('No labels found. Each needs its own line, like [orders/cancel].')
-  else if (!used.length) problems.push('There are labels but no messages.')
   if (blocks.get(ROOT_ID)!.labels.includes(ROOT_ID))
     problems.push('“root” can’t be used as a top label.')
   if (paths.length)
@@ -312,29 +380,46 @@ export function checkNew(brief: Brief, perLabel: number, texts: string[]): Draft
             ? `“${nodeId(path)}” has only one label inside it (${labels[0]}). It needs at least two, or none.`
             : `There is only one top label (${labels[0]}). At least two are needed.`,
         )
-  if (problems.length)
-    return {
-      project: null,
-      added: [],
-      problems,
-      notes: [],
-      followUp: `I can't use that answer yet:
-${problems.map((p) => `- ${p}`).join('\n')}
-
-Send the whole answer again with this fixed: the name, the [labels] list, then the messages for every label, in one code block that finishes with [end]. Follow the same rules as before.`,
-    }
+  if (problems.length) return { project: null, problems, replies }
 
   const blank = blankProject()
   const notes = Object.fromEntries(
     listed.filter((l) => l.note).map((l) => [nodeId(l.path), l.note]),
   )
-  const project: Project = {
-    ...blank,
-    name: replies.find((r) => r.name)?.name.slice(0, 60) || blank.name,
-    nodes: [...blocks.values()].map((b) => newNode(b.path, b.labels)),
-    brief: { ...brief, notes },
+  return {
+    project: {
+      ...blank,
+      name: replies.find((r) => r.name)?.name.slice(0, 60) || blank.name,
+      nodes: [...blocks.values()].map((b) => newNode(b.path, b.labels)),
+      brief: { ...brief, notes },
+    },
+    problems,
+    replies,
   }
-  return fillIn(project, 'examples', leafPaths(project), perLabel, replies)
+}
+
+export function checkNew(
+  brief: Brief,
+  perLabel: number,
+  texts: string[],
+  changes: Changes = {},
+): Draft {
+  const { project, problems, replies } = readPlan(brief, texts)
+  if (project && !replies.some((r) => r.messages.length))
+    problems.push('There are labels but no messages.')
+  if (!project || problems.length)
+    return {
+      project: null,
+      added: [],
+      problems,
+      notes: [],
+      missing: [],
+      followUp: `I can't use that answer yet:
+${problems.map((p) => `- ${p}`).join('\n')}
+
+Send the whole answer again with this fixed: the name, the [labels] list, then the messages for every label, in one code block that finishes with [end]. Follow the same rules as before.`,
+    }
+  return fillIn(project, 'examples', leafPaths(project), perLabel, replies, changes)
 }
 
 export function checkMore(
@@ -343,6 +428,61 @@ export function checkMore(
   wanted: Path[],
   perLabel: number,
   texts: string[],
+  changes: Changes = {},
 ): Draft {
-  return fillIn(project, target, wanted, perLabel, texts.map(readReply))
+  return fillIn(project, target, wanted, perLabel, texts.map(readReply), changes)
+}
+
+// ---- built-in AI ------------------------------------------------------------------
+
+const ENOUGH: Record<Target, number> = { examples: MIN_EXAMPLES, test_set: 5 }
+
+/** The labels the user chose, or else those short of messages, or else all. */
+export function targetsFor(project: Project, target: Target, picked: string[] | null): Path[] {
+  const leaves = leafPaths(project)
+  if (picked) return leaves.filter((l) => picked.includes(nodeId(l)))
+  const counts = countExamples(project[target])
+  const weak = leaves.filter((l) => (counts.get(nodeId(l)) ?? 0) < ENOUGH[target])
+  return weak.length ? weak : leaves
+}
+
+/** The label list as a reply, so edited labels go through the same reader. */
+export const planText = (name: string, labels: { id: string; note: string }[]) =>
+  `name: ${name}
+[labels]
+${labels.map((l) => `${l.id}: ${l.note}`).join('\n')}
+[end]`
+
+/**
+ * Small models often nest a label on its own, like billing/insurance with nothing beside it.
+ * A block needs two labels, so the inner name is dropped and its description says the rest.
+ */
+export function unnest(paths: Path[]): Path[] {
+  const inside = (prefix: Path) =>
+    new Set(paths.filter((p) => startsWith(p, prefix)).map((p) => p[prefix.length]))
+  for (const path of paths)
+    for (let i = 0; i < path.length; i++) {
+      const outer = path.slice(0, i)
+      if (inside(outer).size > 1 || (!i && path.length === 1)) continue
+      return unnest(paths.map((p) => (startsWith(p, outer) ? [...outer, ...p.slice(i + 1)] : p)))
+    }
+  return paths
+}
+
+/** About 60 short messages fill the 1,000 tokens a free key may receive each minute. */
+const PER_REQUEST = 60
+
+/** Groups labels into requests. Few big requests also save on the daily limit. */
+export function batches<T extends { more: number }>(labels: T[]): T[][] {
+  const out: T[][] = []
+  let size = 0
+  for (const label of labels) {
+    if (!out.length || size + label.more > PER_REQUEST) {
+      out.push([])
+      size = 0
+    }
+    out[out.length - 1].push(label)
+    size += label.more
+  }
+  return out
 }

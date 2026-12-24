@@ -7,7 +7,11 @@ import { useDraft } from '../store/draft'
 import { useStore } from '../store/project'
 import { blankProject } from './tree'
 
-vi.mock('idb-keyval', () => ({ get: vi.fn(), set: vi.fn(async () => {}) }))
+vi.mock('idb-keyval', () => ({
+  createStore: vi.fn(),
+  get: vi.fn(),
+  set: vi.fn(async () => {}),
+}))
 
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
 const good = (content: string) => reply(200, { choices: [{ message: { content } }] })

@@ -7,7 +7,7 @@ import { ResultList } from '../components/ResultList'
 import { SweepChart } from '../components/SweepChart'
 import { ProblemNote, Slider } from '../components/ui'
 import { AI_TAG } from '../lib/drafting'
-import { money, percent } from '../lib/format'
+import { money, newId, percent } from '../lib/format'
 import { CHART_INSET as INSET } from '../lib/layout'
 import { describeSettings, makeRun } from '../lib/runs'
 import { emptyLeaves, nodeId, pretty, prettyPath, ROOT_ID, trainingKey } from '../lib/tree'
@@ -215,6 +215,7 @@ function SaveRun({ disabled }: { disabled: boolean }) {
   const [saved, setSaved] = useState<Project | null>(null)
   const [error, setError] = useState<Problem | null>(null)
   const project = useStore((s) => s.project)!
+  const projectId = useStore((s) => s.projectId)!
 
   const save = async () => {
     setBusy(true)
@@ -222,15 +223,7 @@ function SaveRun({ disabled }: { disabled: boolean }) {
     try {
       const res = await api.evaluate(project, LATENCY_SAMPLES)
       const { methods, thresholds } = describeSettings(project.nodes)
-      add(
-        makeRun(
-          project,
-          res,
-          crypto.randomUUID?.() ?? `${Date.now()}`,
-          Date.now(),
-          `${methods} at ${thresholds}`,
-        ),
-      )
+      add(makeRun(project, res, newId(), Date.now(), `${methods} at ${thresholds}`), projectId)
       setSaved(project)
     } catch (e) {
       setError(toProblem(e))

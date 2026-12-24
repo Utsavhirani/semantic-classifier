@@ -231,7 +231,7 @@ function AddMessages({
         >
           Add messages
         </button>
-        <FileButton accept=".csv,.jsonl,.ndjson,.txt" onFile={(file) => void onFile(file)}>
+        <FileButton accept=".csv,.jsonl,.ndjson,.txt" onFiles={([file]) => void onFile(file)}>
           Import a file
         </FileButton>
         <Link className="link" to="/draft" onClick={() => useDraft.getState().setMode(target)}>

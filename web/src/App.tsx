@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import { ProjectSwitcher } from './components/ProjectSwitcher'
 import { ErrorBoundary, ProblemNote, Toaster } from './components/ui'
 import { toggleTheme, useTheme } from './lib/theme'
 import { emptyLeaves, trainingKey } from './lib/tree'
@@ -7,23 +8,25 @@ import { DraftPage } from './pages/DraftPage'
 import { ExamplesPage } from './pages/ExamplesPage'
 import { PlaygroundPage } from './pages/PlaygroundPage'
 import { ProjectPage } from './pages/ProjectPage'
+import { ProjectsPage } from './pages/ProjectsPage'
 import { RunsPage } from './pages/RunsPage'
 import { TreePage } from './pages/TreePage'
-import { useStore } from './store/project'
-import { useRuns } from './store/runs'
+import './store/library'
+import { startBlank, useStore } from './store/project'
 import { useToast } from './store/toast'
 
 // The chart library is only needed here.
 const EvalsPage = lazy(() => import('./pages/EvalsPage').then((m) => ({ default: m.EvalsPage })))
 
 const TABS = [
+  { to: '/projects', name: 'Projects' },
   { to: '/tree', name: 'Tree' },
   { to: '/examples', name: 'Messages' },
   { to: '/draft', name: 'Draft with AI' },
   { to: '/playground', name: 'Playground' },
   { to: '/evals', name: 'Evals' },
   { to: '/runs', name: 'Runs' },
-  { to: '/project', name: 'Project' },
+  { to: '/project', name: 'Settings' },
 ]
 
 export default function App() {
@@ -31,15 +34,14 @@ export default function App() {
   const loadError = useStore((s) => s.loadError)
   const saveFailed = useStore((s) => s.saveFailed)
   const load = useStore((s) => s.load)
-  const startBlank = useStore((s) => s.startBlank)
-  const loadRuns = useRuns((s) => s.load)
+  const projectId = useStore((s) => s.projectId)
+  const loaded = useStore((s) => s.loaded)
   const { pathname } = useLocation()
   useUndoShortcut()
 
   useEffect(() => {
     void load()
-    void loadRuns()
-  }, [load, loadRuns])
+  }, [load])
 
   useEffect(() => {
     const tab = TABS.find((t) => t.to === pathname)
@@ -69,14 +71,18 @@ export default function App() {
             <div className="mb-5">
               <ProblemNote
                 problem={{
-                  message: 'This browser couldn’t save your project.',
-                  problems: ['Download it from the Project page before closing this tab.'],
+                  message: 'This browser couldn’t save your changes.',
+                  problems: ['Download your projects before closing this tab.'],
                 }}
               />
             </div>
           )}
-          {project ? (
-            <ErrorBoundary key={pathname}>
+          {loaded && (!project || pathname === '/projects') ? (
+            <ErrorBoundary key="projects">
+              <ProjectsPage />
+            </ErrorBoundary>
+          ) : project ? (
+            <ErrorBoundary key={`${projectId}:${pathname}`}>
               <Suspense fallback={<p className="text-quiet">Loading…</p>}>
                 <Routes>
                   <Route path="/tree" element={<TreePage />} />
@@ -95,7 +101,7 @@ export default function App() {
               problem={loadError}
               onRetry={() => void load()}
               action={
-                <button type="button" className="btn" onClick={startBlank}>
+                <button type="button" className="btn" onClick={() => startBlank()}>
                   Start blank
                 </button>
               }
@@ -128,7 +134,14 @@ function Sidebar() {
           <circle cx="20" cy="5" r="1.5" fill="currentColor" />
           <circle cx="20" cy="19" r="1.5" fill="currentColor" />
         </svg>
-        <strong className="flex-1 leading-tight font-semibold">Semantic Classifier</strong>
+        <strong className="flex-1 leading-tight font-semibold max-sm:sr-only">
+          Semantic Classifier
+        </strong>
+        {project && (
+          <div className="min-w-0 flex-1 lg:hidden">
+            <ProjectSwitcher />
+          </div>
+        )}
         <div className="flex gap-1.5 lg:hidden">
           {project && <UndoButton />}
           <ThemeButton />
@@ -138,7 +151,7 @@ function Sidebar() {
         aria-label="Pages"
         className="flex gap-0.5 overflow-x-auto px-2 py-2 lg:flex-col lg:overflow-visible lg:p-0"
       >
-        {TABS.map((t) => (
+        {TABS.filter((t) => project || t.to === '/projects').map((t) => (
           <NavLink
             key={t.to}
             to={t.to}
@@ -155,7 +168,12 @@ function Sidebar() {
         ))}
       </nav>
       <div className="mt-auto hidden flex-col gap-3 lg:flex">
-        {project && <Status />}
+        {project && (
+          <div className="space-y-1">
+            <ProjectSwitcher />
+            <Status />
+          </div>
+        )}
         <div className="flex gap-2">
           {project && <UndoButton />}
           <ThemeButton />
@@ -166,7 +184,7 @@ function Sidebar() {
 }
 
 function Status() {
-  const { name, nodes, examples, embedder } = useStore((s) => s.project)!
+  const { nodes, examples, embedder } = useStore((s) => s.project)!
   const trainedKey = useStore((s) => s.trainedKey)
   const { key, empty } = useMemo(() => {
     const project = { name: '', test_set: [], nodes, examples, embedder }
@@ -174,9 +192,6 @@ function Status() {
   }, [nodes, examples, embedder])
   return (
     <div className="min-w-0 px-2">
-      <p className="truncate font-semibold" title={name}>
-        {name || 'Untitled project'}
-      </p>
       <p role="status" className="text-[13px] text-quiet">
         {empty ? (
           <Link className="link" to="/examples">

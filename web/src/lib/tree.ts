@@ -274,3 +274,25 @@ function readBrief(raw: Partial<Brief>): Brief {
     ),
   }
 }
+
+/** “Shop” becomes “Shop 2” when there is a Shop already. */
+export function uniqueName(name: string, taken: string[]): string {
+  if (!taken.includes(name)) return name
+  const base = name.replace(/ \d{1,2}$/, '')
+  let n = 2
+  while (taken.includes(`${base} ${n}`)) n++
+  return `${base} ${n}`
+}
+
+/** A project file, or a download of all projects. */
+export function parseProjects(text: string): Project[] {
+  let raw: { projects?: unknown } | null = null
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    // parseProject explains it.
+  }
+  if (!Array.isArray(raw?.projects)) return [parseProject(text)]
+  if (!raw.projects.length) throw new Error('This file has no projects in it.')
+  return raw.projects.map((p) => parseProject(JSON.stringify(p)))
+}

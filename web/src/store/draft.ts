@@ -25,6 +25,11 @@ interface State {
   /** Describes the bot for a new project. An open project has its own. */
   brief: Brief
   work: Record<Mode, Work>
+  /** The project that `work.examples` and `work.test_set` are for. */
+  owner: string | null
+  /** The same for projects that aren't open. */
+  others: Record<string, Pick<Record<Mode, Work>, 'examples' | 'test_set'>>
+  openProject: (id: string | null) => void
   setMode: (mode: Mode) => void
   setWay: (way: Way) => void
   setBrief: (patch: Partial<Brief>) => void
@@ -47,6 +52,20 @@ export const useDraft = create<State>()(
       way: 'chat',
       brief: emptyBrief(),
       work: { create: fresh(20), examples: fresh(20), test_set: fresh(10) },
+      owner: null,
+      others: {},
+      openProject: (id) =>
+        set(({ owner, others, work }) => {
+          if (id === null || id === owner) return {}
+          // Drafts from before there could be several projects belong to the first one opened.
+          if (owner === null) return { owner: id }
+          const { [id]: mine, ...rest } = others
+          return {
+            owner: id,
+            others: { ...rest, [owner]: { examples: work.examples, test_set: work.test_set } },
+            work: { ...work, ...(mine ?? { examples: fresh(20), test_set: fresh(10) }) },
+          }
+        }),
       setMode: (mode) => set({ mode }),
       setWay: (way) => set({ way }),
       setBrief: (patch) => set((s) => ({ brief: { ...s.brief, ...patch } })),

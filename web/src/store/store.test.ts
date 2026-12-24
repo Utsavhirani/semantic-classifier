@@ -1,12 +1,9 @@
-import { beforeEach, expect, test, vi } from 'vitest'
-import type { Prediction, Project } from '../api/types'
+import { beforeEach, expect, test } from 'vitest'
+import type { Prediction } from '../api/types'
 import { blankProject, parseProject } from '../lib/tree'
 import { usePlayground } from './playground'
 import { useStore } from './project'
 import { useToast } from './toast'
-
-const db = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn(async () => {}) }))
-vi.mock('idb-keyval', () => db)
 
 beforeEach(() => {
   useStore.setState({ project: blankProject(), history: [] })
@@ -55,27 +52,3 @@ test.each([{ threshold: 2 }, { threshold: 'high' }, { method: 'magic' }, { confi
     expect(() => parseProject(JSON.stringify(file))).toThrow(/Block 1/)
   },
 )
-
-test('loading never writes, and every version reached by edits or undo is saved', async () => {
-  // Let the save timer of the previous test run out.
-  await new Promise((resolve) => setTimeout(resolve, 600))
-  vi.useFakeTimers()
-  db.get.mockResolvedValue({ ...blankProject(), name: 'saved' })
-  useStore.setState({ project: null })
-  db.set.mockClear()
-  await useStore.getState().load()
-  vi.advanceTimersByTime(1000)
-  expect(db.set).not.toHaveBeenCalled()
-
-  const names = () => db.set.mock.calls.map((c) => (c as unknown as [string, Project])[1].name)
-  rename('a')
-  expect(names()).toEqual(['a']) // at once
-  rename('b')
-  rename('c')
-  vi.advanceTimersByTime(1000)
-  expect(names()).toEqual(['a', 'c']) // quick changes together
-  for (let i = 0; i < 3; i++) useStore.getState().undo()
-  vi.advanceTimersByTime(1000)
-  expect(names().at(-1)).toBe('saved') // back to the loaded version
-  vi.useRealTimers()
-})

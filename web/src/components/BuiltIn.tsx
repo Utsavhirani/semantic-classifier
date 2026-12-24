@@ -1,42 +1,77 @@
 import { useEffect, useMemo, useState } from 'react'
 import { planText, readPlan, readReply, type Mode } from '../lib/drafting'
 import { nodeId } from '../lib/tree'
-import { pending, useAi } from '../store/ai'
+import { pending, unfiled, useAi } from '../store/ai'
 import { useDraft } from '../store/draft'
 import { Field, ProblemNote } from './ui'
 
 /** Writes drafts with the user's own API key, one step at a time. */
 export function BuiltIn({ mode, blocked }: { mode: Mode; blocked: string | null }) {
-  const { key, run, error, suggestLabels, writeMessages, stop } = useAi()
+  const { key, run, error, askQuestions, suggestLabels, writeMessages, checkFiling, stop } = useAi()
+  const { brief, setBrief } = useDraft()
   const { replies } = useDraft((s) => s.work[mode])
   const started = replies.some((r) => r.trim())
   const planning = mode === 'create' && !started
   if (!key) return <Connect />
 
   const requests = planning ? 1 : pending(mode).length
-  const start = () => void (planning ? suggestLabels() : writeMessages(mode))
+  const asking = planning && !brief.details.length
+  const checks = !planning && !requests ? unfiled(mode).length : 0
+  const start = () =>
+    void (asking
+      ? askQuestions()
+      : planning
+        ? suggestLabels()
+        : checks
+          ? checkFiling(mode)
+          : writeMessages(mode))
   const written = replies.some((r) => readReply(r).messages.length > 0)
   return (
     <div className="space-y-4">
       {mode === 'create' && started && !written && <Plan locked={run !== null} />}
+      {planning && !asking && <Questions locked={run !== null} />}
       {run ? (
         <Progress mode={mode} onStop={stop} />
       ) : (
-        (requests > 0 || planning) && (
+        (requests > 0 || checks > 0) && (
           <div className="space-y-2">
-            <button
-              type="button"
-              className="btn btn-main"
-              disabled={blocked !== null}
-              onClick={start}
-            >
-              {planning ? 'Suggest labels' : written ? 'Write what’s missing' : 'Write messages'}
-            </button>
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                className={checks ? 'btn' : 'btn btn-main'}
+                disabled={blocked !== null}
+                onClick={start}
+              >
+                {asking
+                  ? 'Ask me questions first'
+                  : planning
+                    ? 'Suggest labels'
+                    : checks
+                      ? 'Double-check the labels'
+                      : written
+                        ? 'Write what’s missing'
+                        : 'Write messages'}
+              </button>
+              {planning && (
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={blocked !== null}
+                  onClick={() => (asking ? void suggestLabels() : setBrief({ details: [] }))}
+                >
+                  {asking ? 'Skip to the labels' : 'Remove the questions'}
+                </button>
+              )}
+            </div>
             <p className="text-sm text-quiet">
               {blocked ??
-                (planning
-                  ? 'You review the labels before any message is written.'
-                  : `Takes ${requests} ${requests === 1 ? 'request' : 'requests'}. A free Groq key allows 100 a day and about 70 messages a minute, so this may pause and continue on its own.`)}
+                (asking
+                  ? 'A few answers about what your bot does lead to better labels.'
+                  : checks
+                    ? `The AI files every message again without seeing its label, and you review where it disagrees. Takes ${checks} ${checks === 1 ? 'request' : 'requests'}.`
+                    : planning
+                      ? 'You review the labels before any message is written.'
+                      : `Takes ${requests} ${requests === 1 ? 'request' : 'requests'}. A free Groq key allows 100 a day and about 70 messages a minute, so this may pause and continue on its own.`)}
             </p>
           </div>
         )
@@ -51,6 +86,36 @@ export function BuiltIn({ mode, blocked }: { mode: Mode; blocked: string | null 
       )}
       <Connection />
     </div>
+  )
+}
+
+/** What the AI wants to know, with its guesses filled in for the user to correct. */
+function Questions({ locked }: { locked: boolean }) {
+  const { brief, setBrief } = useDraft()
+  return (
+    <fieldset disabled={locked} className="space-y-4">
+      <legend className="font-medium">Check the answers</legend>
+      <p className="text-sm text-quiet">
+        These answers are the AI’s guesses. Correct them, because the labels depend on them. Empty
+        answers are ignored.
+      </p>
+      {brief.details.map((d, i) => (
+        <Field key={i} label={d.question}>
+          <textarea
+            className="field"
+            rows={2}
+            value={d.answer}
+            onChange={(e) =>
+              setBrief({
+                details: brief.details.map((o, j) =>
+                  j === i ? { ...o, answer: e.target.value } : o,
+                ),
+              })
+            }
+          />
+        </Field>
+      ))}
+    </fieldset>
   )
 }
 
@@ -190,7 +255,7 @@ function Plan({ locked }: { locked: boolean }) {
       <legend className="font-medium">Check the labels</legend>
       <p className="text-sm text-quiet">
         A slash puts a label inside another, like orders/cancel. The description tells the AI which
-        messages belong there.
+        messages belong there, what doesn’t, and what your bot does with them.
       </p>
       <ul className="divide-y divide-line border-y border-line">
         {rows.map((row, i) => (
@@ -201,11 +266,15 @@ function Plan({ locked }: { locked: boolean }) {
               defaultValue={row.id}
               onBlur={(e) => e.target.value !== row.id && change(i, { id: e.target.value })}
             />
-            <input
+            <textarea
               aria-label={`What belongs under ${row.id}`}
-              className="field min-w-48 flex-1"
+              className="field min-h-16 min-w-48 flex-1"
+              rows={3}
               defaultValue={row.note}
-              onBlur={(e) => e.target.value !== row.note && change(i, { note: e.target.value })}
+              onBlur={(e) =>
+                e.target.value !== row.note &&
+                change(i, { note: e.target.value.replace(/\s*\n\s*/g, ' ') })
+              }
             />
             <button
               type="button"

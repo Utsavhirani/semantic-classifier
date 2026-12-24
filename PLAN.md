@@ -231,8 +231,8 @@ if r.escalated:
 | **7. Polish** ✅ | README with architecture diagram, results table, demo GIF, "what I learned" write-up | ready to link on resume |
 | **8. Copy-a-prompt** ✅ | describe a bot, get a prompt for any AI chat, paste the answer back; checks, preview and a follow-up prompt for fixes | a project made this way opens, trains and evaluates without hand-editing |
 | **9. Built-in AI** ✅ | the same prompts and checks run in the app with the user's own API key: description → labels → messages, with review at each step | a new classifier goes from a description to its first eval inside the app |
-| **10. Improve** | AI suggests messages for labels that get mixed up; multilingual embedding model | suggestions can be measured on an unchanged test set |
-| **Later** | choose a host and deploy, API embedders (BYO key), comparing embedders in evals, OOD detection, active learning suggestions | optional |
+| **10. Better drafts** | the AI asks before it designs, labels follow what the bot does, a blind second look at test messages, a check for mixed-up labels | each step is kept only if it helps in a comparison with the old prompts |
+| **Later** | multilingual embedding model, choose a host and deploy, API embedders (BYO key), comparing embedders in evals, OOD detection, active learning suggestions | optional |
 
 ---
 
@@ -279,10 +279,40 @@ The design follows the limits measured on a free key (`scripts/probe_groq.py`, D
 Every finished request is kept, so stopping or reaching a limit loses nothing. Labels that come
 back short are topped up once automatically.
 
-### Phase 10: improve
+### Phase 10: better drafts
 
-- Suggest training messages that separate labels the evals show are mixed up.
-- Offer a multilingual embedding model. The current one is English-only.
+The first drafts were shallow: one short description went in, and labels came out in one go.
+
+1. **Ask first.** The AI asks 3 to 5 questions with likely answers, and the user corrects them.
+   Real messages can be added too. They are left out of the test prompt, like training messages.
+2. **Labels follow what the bot does.** Messages that get the same response share a label. Each
+   description says what belongs, what doesn't, and what the bot does.
+3. **A second look.** The AI files the test messages again without seeing their labels, and the
+   user reviews only the disagreements. Optional for training messages.
+4. **Mixed-up labels.** The draft is trained on most of its own training messages and tried on the
+   rest. For labels it confuses, the AI can write messages that tell them apart.
+
+In the user's own AI chat, the same steps are one guided conversation.
+
+What the comparison showed (`web/scripts/compare-prompts.mjs` and `scripts/score_drafts.py`,
+`qwen/qwen3.8-27b`, December 2026). Each prompt wrote about 20 training messages for each of the
+sample's 13 labels, twice, and was scored on the sample's test set:
+
+| Training data | Best guess right |
+|---|---|
+| Written by hand, 20 per label | 88.1% |
+| Existing training prompt | 89.7%, 88.1% |
+| Situations planned first, then messages | 84.3%, 73.0% |
+
+- **Planning situations first made the data worse**, so it was dropped and is no longer in the code. The messages drifted away
+  from their labels, and some labels came back short.
+- With clear labels, the existing training prompt already does as well as writing by hand. That is
+  why this phase works on the labels.
+- The second look agreed with 182 of the 185 test labels, so few of its doubts are false alarms.
+- A separate review of the labels found real gaps, but twice used 2,500 tokens without finishing.
+  With Groq, the label step checks for gaps itself. The chat prompt keeps the review.
+- Not measured: whether the second look helps training data, and whether messages for mixed-up
+  labels raise the score.
 
 ### Keeping the scores honest
 

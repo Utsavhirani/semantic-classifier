@@ -133,17 +133,19 @@ training for the same reason, and Runs flags runs that used different test messa
 
 Writing hundreds of messages by hand is the slowest part, so an AI can draft them. There are two ways:
 
-- **In the app**, with a free [Groq](https://console.groq.com/keys) API key. It suggests labels for
-  you to correct, then writes messages for them. Your browser sends the key straight to Groq, never
+- **In the app**, with a free [Groq](https://console.groq.com/keys) API key. It asks a few
+  questions about your bot, suggests labels for you to correct, then writes messages for them. Your browser sends the key straight to Groq, never
   to the app's server. A free key allows about 70 messages a minute, so a new classifier takes a few
   minutes; the app waits out the limit by itself.
-- **In any AI chat**, without a key. Copy the prompt, paste the reply back, and get a follow-up
+- **In any AI chat**, without a key. Copy the prompt, answer its questions, paste the last reply back, and get a follow-up
   prompt if labels are missing messages.
 
-Either way you review, edit or delete the messages before anything changes.
+Either way you review, edit or delete the messages before anything changes. The app can also try the
+draft on part of its own messages to find labels that get mixed up.
 
 AI-written data flatters itself, so test messages come from a separate prompt that never shows the
-training messages, and Evals says when a score rests on AI-written messages only.
+training messages. The AI then files them again without seeing their labels, and you settle the
+disagreements. Evals says when a score rests on AI-written messages only.
 
 ## Core library (`semclf`)
 

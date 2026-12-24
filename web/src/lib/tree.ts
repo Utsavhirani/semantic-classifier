@@ -249,7 +249,14 @@ export function parseProject(text: string): Project {
   return project
 }
 
-export const emptyBrief = (): Brief => ({ about: '', audience: '', languages: '', notes: {} })
+export const emptyBrief = (): Brief => ({
+  about: '',
+  audience: '',
+  languages: '',
+  details: [],
+  samples: '',
+  notes: {},
+})
 
 function readBrief(raw: Partial<Brief>): Brief {
   const text = (v: unknown) => (typeof v === 'string' ? v : '')
@@ -257,6 +264,11 @@ function readBrief(raw: Partial<Brief>): Brief {
     about: text(raw.about),
     audience: text(raw.audience),
     languages: text(raw.languages),
+    details: (Array.isArray(raw.details) ? raw.details : []).map((d) => ({
+      question: text(d?.question),
+      answer: text(d?.answer),
+    })),
+    samples: text(raw.samples),
     notes: Object.fromEntries(
       Object.entries(raw.notes ?? {}).filter(([, note]) => typeof note === 'string'),
     ),

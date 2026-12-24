@@ -29,6 +29,10 @@ export interface Brief {
   about: string
   audience: string
   languages: string
+  /** What the description left open, asked by the AI and answered by the user. */
+  details: { question: string; answer: string }[]
+  /** Real messages the user pasted, one per line. */
+  samples: string
   /** What belongs under each label, by label path. */
   notes: Record<string, string>
 }

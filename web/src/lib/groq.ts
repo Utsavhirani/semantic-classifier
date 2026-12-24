@@ -9,6 +9,11 @@ const URL = 'https://api.groq.com/openai/v1/chat/completions'
 /** Longer waits mean a daily limit, which isn't worth sitting through. */
 const MAX_WAIT_MS = 120_000
 const MAX_TRIES = 8
+/**
+ * After a long answer, Groq expects the next one to be as long and refuses it as "too large"
+ * for a few minutes, without saying how long.
+ */
+const UNKNOWN_WAIT_MS = 45_000
 
 /** A failure with a message meant for the user. */
 export class AiError extends Error {}
@@ -99,7 +104,7 @@ export async function ask(
     }
     const message = body?.error?.message ?? ''
     if (res?.status === 429) {
-      const wait = waitTime(message) ?? 20_000
+      const wait = waitTime(message) ?? UNKNOWN_WAIT_MS
       if (/per day/i.test(message) || wait > MAX_WAIT_MS)
         throw new AiError(
           `This key has reached Groq’s daily limit. Try again in about ${roughly(wait)}.`,

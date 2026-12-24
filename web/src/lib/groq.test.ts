@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyBrief } from './tree'
 import { ask, waitTime } from './groq'
 import { batches, changeMessage, checkMore, checkNew, planText } from './drafting'
-import { pending, useAi } from '../store/ai'
+import { pending, unfiled, useAi } from '../store/ai'
 import { useDraft } from '../store/draft'
 import { useStore } from '../store/project'
 import { blankProject } from './tree'
@@ -99,7 +99,7 @@ describe('writing a new classifier in the app', () => {
   beforeEach(() => {
     useStore.setState({ project: blankProject() })
     useDraft.getState().setBrief({ ...emptyBrief(), about: 'shoe shop' })
-    useDraft.getState().setWork('create', { perLabel: 40, replies: [''], changes: {} })
+    useDraft.getState().setWork('create', { perLabel: 40, replies: [''], changes: {}, filed: {} })
     useAi.getState().setKey(' k ', false)
   })
 
@@ -134,6 +134,38 @@ describe('writing a new classifier in the app', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(sent(1).messages[0].content).not.toContain('others:\n- chat')
     expect(pending('create').flat()).toHaveLength(2)
+  })
+
+  it('asks first, then designs the labels from the answers', async () => {
+    fetchMock
+      .mockResolvedValueOnce(good('Q: Can it refund?\nA: Yes'))
+      .mockResolvedValueOnce(good(plan))
+    await useAi.getState().askQuestions()
+    expect(useDraft.getState().brief.details).toEqual([
+      { question: 'Can it refund?', answer: 'Yes' },
+    ])
+    useDraft.getState().setBrief({ details: [{ question: 'Can it refund?', answer: 'Never' }] })
+    await useAi.getState().suggestLabels()
+    expect(sent(1).messages[0].content).toContain('Can it refund? Never')
+  })
+
+  it('has test messages filed again, and remembers what was already checked', async () => {
+    const project = checkNew(emptyBrief(), 5, [plan, write('chat', 5)]).project!
+    useStore.setState({ project })
+    useDraft.getState().setWork('test_set', { perLabel: 5, replies: [''], picked: ['orders'] })
+    fetchMock
+      .mockResolvedValueOnce(good(write('orders', 5)))
+      .mockResolvedValueOnce(good('1: orders\n2: chat\n3: orders\n4: orders\n5: unclear'))
+    await useAi.getState().writeMessages('test_set')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(Object.values(useDraft.getState().work.test_set.filed)).toEqual([
+      'orders',
+      'chat',
+      'orders',
+      'orders',
+      '',
+    ])
+    expect(unfiled('test_set')).toEqual([])
   })
 
   it('drops an answer that arrives after stopping', async () => {

@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import type { Brief } from '../api/types'
-import type { Changes, Mode } from '../lib/drafting'
+import type { Changes, Filed, Mode } from '../lib/drafting'
 import { emptyBrief } from '../lib/tree'
 
 /** Run the prompts in the user's own AI chat, or from the app with their API key. */
@@ -15,6 +15,8 @@ interface Work {
   picked: string[] | null
   /** Edits to the drafted messages. */
   changes: Changes
+  /** Where a second look put the messages. */
+  filed: Filed
 }
 
 interface State {
@@ -29,7 +31,13 @@ interface State {
   setWork: (mode: Mode, patch: Partial<Work>) => void
 }
 
-const fresh = (perLabel: number): Work => ({ perLabel, replies: [''], picked: null, changes: {} })
+const fresh = (perLabel: number): Work => ({
+  perLabel,
+  replies: [''],
+  picked: null,
+  changes: {},
+  filed: {},
+})
 
 /** Kept for this tab only, so going to the AI chat and back never loses anything. */
 export const useDraft = create<State>()(
@@ -45,6 +53,6 @@ export const useDraft = create<State>()(
       setWork: (mode, patch) =>
         set((s) => ({ work: { ...s.work, [mode]: { ...s.work[mode], ...patch } } })),
     }),
-    { name: 'semclf-draft', version: 2, storage: createJSONStorage(() => sessionStorage) },
+    { name: 'semclf-draft', version: 3, storage: createJSONStorage(() => sessionStorage) },
   ),
 )

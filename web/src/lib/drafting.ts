@@ -3,7 +3,7 @@
 // Replies use plain text sections instead of JSON. A reply that is cut off, has text around
 // it or lost its code block can still be read, and nothing needs escaping.
 
-import type { Brief, Example, Path, Project } from '../api/types'
+import type { Brief, EvalItem, Example, Path, Project } from '../api/types'
 import { checkRows, MAX_TEXT } from './importing'
 import {
   blankProject,
@@ -30,9 +30,23 @@ const about = (brief: Brief) =>
     `What the bot does: ${brief.about.trim()}`,
     brief.audience.trim() && `Who writes to it: ${brief.audience.trim()}`,
     `Languages: ${brief.languages.trim() || 'English'}`,
+    ...brief.details
+      .filter((d) => d.answer.trim())
+      .map((d) => `- ${d.question.trim()} ${d.answer.trim()}`),
   ]
     .filter(Boolean)
     .join('\n')
+
+/** Real messages show the AI how people write. Kept out of the test prompt, like training data. */
+const realMessages = (brief: Brief) => {
+  const lines = brief.samples.split('\n').flatMap((l) => l.trim().slice(0, MAX_TEXT) || [])
+  return lines.length
+    ? `\nReal messages it received. Learn from what they ask and how they are written, but don't copy them:\n${lines
+        .slice(0, 40)
+        .map((l) => `- ${l}`)
+        .join('\n')}\n`
+    : ''
+}
 
 const FORMAT_RULES = `- Put the whole answer in one code block, with nothing before or after it.
 - Write one message per line: no numbering, bullets, quotes or comments.
@@ -53,49 +67,97 @@ const LABEL_RULES = `Labels:
 - Labels must not overlap: two people should file the same message in the same place. If two would often be confused, make them one label.
 - Use short lowercase names with underscores, such as payment_failed.`
 
+const LABEL_LINE = `Write each final label on one line, in this form:
+path: what belongs there | not: what looks similar but belongs elsewhere, and where | bot: what the bot does with it`
+
+const LABEL_EXAMPLE = `chat/greeting: says hello and asks for nothing | not: a greeting followed by a request, which goes with the request | bot: greets back
+chat/thanks: only says thank you | not: thanks followed by a request | bot: replies politely
+orders/cancel: wants to stop an order that has not arrived | not: sending back a delivered item | bot: cancels it`
+
+const QUESTION_RULES = `Ask the 3 to 5 questions whose answers would change the labels the most. Think about:
+- what the bot can do itself, and what it must pass to a person
+- which kinds of message are most common, and which are costly to get wrong
+- where two kinds of message look alike but need different handling
+Don't ask about anything the description already answers, or about technology.`
+
+const THINK_LABELS = `1. List what the bot can do in response to a message: each different action, answer or handover.
+2. List the kinds of message people really send, including unclear, angry and off-topic ones.
+3. Messages that get the same response share a label. Messages that need different responses get different labels.
+4. Find the pairs that are easiest to confuse, and decide the rule that separates them.`
+
+/** Asks what the description leaves open, before any label is chosen. */
+export function questionsPrompt(brief: Brief): string {
+  return `I'm building a text classifier that sorts the messages a chatbot receives. Before you design its labels, find out what my description leaves open.
+
+${about(brief)}
+${realMessages(brief)}
+${QUESTION_RULES}
+For each question, suggest the answer you think is most likely for this bot, in one sentence.
+
+Answer with only these lines:
+Q: first question
+A: likely answer
+Q: second question
+A: likely answer`
+}
+
 /** Only the labels, so they can be reviewed before any message is written. */
 export function labelsPrompt(brief: Brief): string {
   return `I'm building a text classifier that sorts the messages a chatbot receives. Design its labels.
 
 ${about(brief)}
+${realMessages(brief)}
+First think it through, in at most 15 short lines:
+${THINK_LABELS}
+5. Name three unusual messages this bot could get. Make sure each has a label.
 
 ${LABEL_RULES}
 
-Answer with one code block and nothing else: a name, then every final label with one line on what belongs there and, where two could be confused, what doesn't.
+Then give the labels in one code block. ${LABEL_LINE}
 
 \`\`\`
 name: short-project-name
 [labels]
-chat/greeting: says hello and asks for nothing
-chat/thanks: only says thank you
-orders/cancel: wants to stop an order
+${LABEL_EXAMPLE}
 [end]
 \`\`\`
 
 The labels above only show the format. Choose the ones this bot needs.`
 }
 
+/** A guided conversation, because an AI chat can ask, listen and correct itself. */
 export function createPrompt(brief: Brief, perLabel: number): string {
-  return `I'm building a text classifier that sorts the messages a chatbot receives. Design its labels and write training messages for them.
+  return `I'm building a text classifier that sorts the messages a chatbot receives. Help me design its labels and write its training messages, in three steps. Stop after step 1 and after step 2, and wait for my reply.
 
 ${about(brief)}
+${realMessages(brief)}
+STEP 1: QUESTIONS
+${QUESTION_RULES}
+Suggest a likely answer to each, so I can just confirm or correct it.
+
+STEP 2: LABELS
+Think it through first:
+${THINK_LABELS}
 
 ${LABEL_RULES}
 
-Messages:
-- Write ${perLabel} messages for every final label.
-${WRITING_RULES}
+Try your labels on 8 varied messages this bot would really get, including vague ones, and fix any label that overlaps with another or leaves a message without a place. Then show me the labels, what the bot does with each, and the pairs that are easiest to confuse. Ask what I would change.
 
-Answer format:
+STEP 3: MESSAGES
+When I agree with the labels, write ${perLabel} messages for every final label.
+${WRITING_RULES}
+- Where two labels are easy to confuse, include messages that show the difference.
+
+Before you answer, reread the messages and fix any that would fit another label better.
+
+Answer format for step 3 only:
 ${FORMAT_RULES}
-- First give a name, then list every final label with one line on what belongs there, then the messages.
+- First give a name, then the list of final labels, then the messages. ${LABEL_LINE}
 
 \`\`\`
 name: short-project-name
 [labels]
-chat/greeting: says hello and asks for nothing
-chat/thanks: only says thank you
-orders/cancel: wants to stop an order
+${LABEL_EXAMPLE}
 [chat/greeting]
 first message
 second message
@@ -104,7 +166,9 @@ first message
 [end]
 \`\`\`
 
-The labels above only show the format. Choose the ones this bot needs.`
+The labels above only show the format. Choose the ones this bot needs.
+
+Start with step 1 now.`
 }
 
 const labelList = (project: Project) =>
@@ -144,7 +208,7 @@ export function trainingPrompt(project: Project, targets: Path[], perLabel: numb
   return `I'm training a text classifier that sorts the messages a chatbot receives. Write more training messages for some of its labels.
 
 ${about(project.brief!)}
-
+${realMessages(project.brief!)}
 All labels:
 ${labelList(project)}
 
@@ -183,6 +247,45 @@ Rules:
 - Keep each message under 300 characters.
 
 ${answerShape(targets)}`
+}
+
+/** Has messages filed again by an AI that isn't told which label they were written for. */
+export function filingPrompt(project: Project, texts: string[]): string {
+  return `Sort these messages, sent to a chatbot, under the right labels.
+
+${about(project.brief!)}
+
+Labels:
+${labelList(project)}
+
+File each message by what the person needs. If two labels fit equally well, or none does, write unclear.
+
+Messages:
+${texts.map((t, i) => `${i + 1}. ${t}`).join('\n')}
+
+Answer with one line per message and nothing else: its number, a colon and the label.
+1: path/of/label`
+}
+
+/** For two labels the classifier mixes up. */
+export function separatePrompt(project: Project, [a, b]: [Path, Path], perLabel: number): string {
+  return `I'm training a text classifier that sorts the messages a chatbot receives. It mixes up two labels. Write training messages that teach it the difference.
+
+${about(project.brief!)}
+
+All labels:
+${labelList(project)}
+
+It confuses these two:
+- ${nodeId(a)}
+- ${nodeId(b)}
+
+Write ${perLabel} messages for each of the two.
+- Choose situations where the labels are close, and let the wording show which one it is.
+- Every message must still clearly belong to its own label.
+${WRITING_RULES}
+
+${answerShape([a, b])}`
 }
 
 // ---- reading replies --------------------------------------------------------------
@@ -251,7 +354,64 @@ export function readReply(input: string): Reply {
   return reply
 }
 
+export function readQuestions(reply: string): Brief['details'] {
+  const out: Brief['details'] = []
+  for (const line of reply.split('\n')) {
+    const [, kind, text] = /^[\s*#>-]*(Q|A)\d*[\s*]*[:.][\s*]*(.+)$/i.exec(line) ?? []
+    if (!kind) continue
+    if (kind.toUpperCase() === 'Q') out.push({ question: text.trim(), answer: '' })
+    else if (out.length) out[out.length - 1].answer = text.trim()
+  }
+  return out
+}
+
+/** The label each message was filed under. Empty when the AI found it unclear. */
+export function readFiling(project: Project, texts: string[], reply: string): Filed {
+  const find = leafFinder(project)
+  const filed: Filed = {}
+  for (const line of reply.split('\n')) {
+    const [, n, label] = /^\s*(\d+)\s*[:.)]\s*\[?([^\]]+?)\]?\s*$/.exec(line) ?? []
+    const text = texts[Number(n) - 1]
+    if (text === undefined) continue
+    const leaf = find(cleanPath(label))
+    filed[text] = leaf ? nodeId(leaf) : ''
+  }
+  return filed
+}
+
 // ---- checking ---------------------------------------------------------------------
+
+/** Where a second look put each message, by its text. */
+export type Filed = Record<string, string>
+
+/** AIs often shorten orders/cancel to cancel. That is safe to read when only one label fits. */
+function leafFinder(project: Project) {
+  // Projects made elsewhere may use capitals or spaces, which replies are cleaned of.
+  const leaves = new Map(leafPaths(project).map((p) => [nodeId(p.map(cleanLabel)), p]))
+  return (path: Path): Path | undefined => {
+    const id = nodeId(path)
+    const ends = [...leaves].filter(([full]) => full.endsWith(`/${id}`))
+    return leaves.get(id) ?? (ends.length === 1 ? ends[0][1] : undefined)
+  }
+}
+
+/** Messages a second look would file elsewhere, or nowhere. */
+export const doubts = (added: Example[], filed: Filed) =>
+  added.filter((e) => filed[e.text] !== undefined && filed[e.text] !== nodeId(e.path))
+
+/** Pairs of labels a test run confused, most often first. */
+export function mixUps(items: EvalItem[]): { pair: [Path, Path]; count: number }[] {
+  const found = new Map<string, { pair: [Path, Path]; count: number }>()
+  for (const { gold, best_guess } of items) {
+    if (nodeId(gold) === nodeId(best_guess)) continue
+    const pair = [gold, best_guess].sort((a, b) => nodeId(a).localeCompare(nodeId(b)))
+    const key = pair.map(nodeId).join('\n')
+    const entry = found.get(key) ?? { pair: pair as [Path, Path], count: 0 }
+    entry.count++
+    found.set(key, entry)
+  }
+  return [...found.values()].sort((a, b) => b.count - a.count)
+}
 
 export interface Draft {
   /** Null when the labels can't form a classifier. */
@@ -292,14 +452,13 @@ function fillIn(
   replies: Reply[],
   changes: Changes,
 ): Draft {
-  // Projects made elsewhere may use capitals or spaces, which replies are cleaned of.
-  const leaves = new Map(leafPaths(project).map((p) => [nodeId(p.map(cleanLabel)), p]))
+  const find = leafFinder(project)
   const unknown = new Map<string, number>()
   let long = 0
   const rows = replies
     .flatMap((r) => r.messages)
     .flatMap(({ path, text: written }, i) => {
-      const leaf = leaves.get(nodeId(path))
+      const leaf = find(path)
       const change = leaf && changes[`${nodeId(leaf)}\n${written}`]
       if (change === null) return []
       const text = change ?? written
@@ -467,6 +626,18 @@ export function unnest(paths: Path[]): Path[] {
       return unnest(paths.map((p) => (startsWith(p, outer) ? [...outer, ...p.slice(i + 1)] : p)))
     }
   return paths
+}
+
+/** The labels of a reply, lifted where nested alone, with the descriptions still pointing right. */
+export function tidyLabels(labels: Reply['labels']): { id: string; note: string }[] {
+  const paths = unnest(labels.map((l) => l.path))
+  const moved = labels
+    .map((l, i) => [nodeId(l.path), nodeId(paths[i])])
+    .filter(([from, to]) => from !== to)
+  return labels.map((l, i) => ({
+    id: nodeId(paths[i]),
+    note: moved.reduce((note, [from, to]) => note.split(`(${from})`).join(`(${to})`), l.note),
+  }))
 }
 
 /** About 60 short messages fill the 1,000 tokens a free key may receive each minute. */

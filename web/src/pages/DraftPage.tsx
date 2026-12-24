@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import type { Brief, Path, Project } from '../api/types'
+import { api } from '../api/client'
+import type { Brief, Example, Path, Project } from '../api/types'
 import { BuiltIn } from '../components/BuiltIn'
 import { Field, ProblemNote, Segmented } from '../components/ui'
 import {
@@ -7,16 +8,22 @@ import {
   checkMore,
   checkNew,
   createPrompt,
+  doubts,
+  filingPrompt,
+  mixUps,
+  readFiling,
+  separatePrompt,
   targetsFor,
   testPrompt,
   trainingPrompt,
   type Draft,
+  type Filed,
   type Mode,
 } from '../lib/drafting'
 import { countExamples, emptyBrief, leafPaths, nodeId, prettyPath } from '../lib/tree'
 import { useAi } from '../store/ai'
 import { useDraft } from '../store/draft'
-import { useStore } from '../store/project'
+import { toProblem, useStore, type Problem } from '../store/project'
 
 const INTRO: Record<Mode, string> = {
   create:
@@ -36,7 +43,7 @@ export function DraftPage() {
   const newBrief = useDraft((s) => s.brief)
   const creating = mode === 'create'
   const brief = creating ? newBrief : (project.brief ?? emptyBrief())
-  const { perLabel, replies, changes } = work
+  const { perLabel, replies, changes, filed } = work
 
   const leaves = useMemo(() => leafPaths(project), [project])
   const counts = useMemo(
@@ -82,7 +89,7 @@ export function DraftPage() {
   }
   const apply = ({ project: next, added }: Draft) => {
     stop()
-    setWork(mode, { replies: [''], picked: null, changes: {} })
+    setWork(mode, { replies: [''], picked: null, changes: {}, filed: {} })
     if (creating) {
       edit('Create a classifier with AI', () => next!, {
         toast: `Created ${next!.name} with ${added.length} messages`,
@@ -148,6 +155,22 @@ export function DraftPage() {
             />
           </Field>
         </div>
+        <details>
+          <summary className="w-fit font-medium text-quiet">Add real messages (optional)</summary>
+          <div className="mt-3">
+            <Field
+              label="Real messages, one per line"
+              hint="The first 40 are included in the prompts for labels and training, so the AI you choose will see them. Remove names, numbers and other personal details first."
+            >
+              <textarea
+                className="field"
+                rows={5}
+                value={brief.samples}
+                onChange={(e) => changeBrief({ samples: e.target.value })}
+              />
+            </Field>
+          </div>
+        </details>
         {!creating && (
           <Labels
             leaves={leaves}
@@ -190,6 +213,12 @@ export function DraftPage() {
           <>
             <CopyPrompt key={mode} text={prompt} disabled={!!blocked} />
             {blocked && <p className="text-quiet">{blocked}</p>}
+            {creating && !blocked && (
+              <p className="text-sm text-quiet">
+                The AI asks a few questions, then shows you the labels, and writes the messages once
+                you agree. Paste only its last answer below.
+              </p>
+            )}
             {mode === 'test_set' && (
               <p className="text-sm text-quiet">
                 Start a new chat for this one, so the AI doesn’t remember the training messages.
@@ -225,8 +254,19 @@ export function DraftPage() {
             <Review
               draft={draft}
               creating={creating}
+              writing={mode !== 'test_set'}
               current={project}
               busy={running}
+              filed={filed}
+              builtIn={way === 'builtin'}
+              onSeparate={(pair) => void useAi.getState().separate(mode, pair)}
+              onFiled={(next) => setWork(mode, { filed: { ...filed, ...next } })}
+              onMove={(from, text, to) =>
+                setWork(mode, {
+                  changes: changeMessage(changes, from, text, null),
+                  replies: [...replies.filter((r) => r.trim()), `[${nodeId(to)}]\n${text}\n[end]`],
+                })
+              }
               onFollowUp={
                 way === 'chat'
                   ? () => {
@@ -242,7 +282,7 @@ export function DraftPage() {
               onApply={() => apply(draft)}
               onClear={() => {
                 stop()
-                setWork(mode, { replies: [''], changes: {} })
+                setWork(mode, { replies: [''], changes: {}, filed: {} })
               }}
             />
           )}
@@ -371,8 +411,14 @@ function CopyPrompt({
 function Review({
   draft,
   creating,
+  writing,
   current,
   busy,
+  filed,
+  builtIn,
+  onSeparate,
+  onFiled,
+  onMove,
   onFollowUp,
   onChange,
   onApply,
@@ -380,8 +426,15 @@ function Review({
 }: {
   draft: Draft
   creating: boolean
+  /** Training messages, which can be tried out before they are added. */
+  writing: boolean
   current: Project
   busy: boolean
+  filed: Filed
+  builtIn: boolean
+  onSeparate: (pair: [Path, Path]) => void
+  onFiled: (filed: Filed) => void
+  onMove: (from: Path, text: string, to: Path) => void
   /** Null when the app writes the missing messages itself. */
   onFollowUp: (() => void) | null
   onChange: (path: Path, shown: string, next: string | null) => void
@@ -389,6 +442,8 @@ function Review({
   onClear: () => void
 }) {
   const { project, added, problems, notes, followUp } = draft
+  const unsure = doubts(added, filed)
+  const leafOf = (id: string) => project && leafPaths(project).find((l) => nodeId(l) === id)
   const byLeaf = new Map<string, string[]>()
   for (const e of added) byLeaf.set(nodeId(e.path), [...(byLeaf.get(nodeId(e.path)) ?? []), e.text])
   const shown = project
@@ -432,6 +487,51 @@ function Review({
               ? `${project.name}: ${shown.length} labels, ${added.length} messages`
               : `${added.length} new messages`}
           </h3>
+          {unsure.length > 0 && (
+            <section className="space-y-2">
+              <h4 className="font-medium">
+                Check {unsure.length} {unsure.length === 1 ? 'message' : 'messages'}
+              </h4>
+              <p className="text-sm text-quiet">
+                Asked again without seeing the label, the AI filed these somewhere else.
+              </p>
+              <ul className="divide-y divide-line border-y border-line">
+                {unsure.map((e) => {
+                  const other = leafOf(filed[e.text])
+                  return (
+                    <li key={nodeId(e.path) + e.text} className="space-y-2 py-3">
+                      <p className="font-medium">{e.text}</p>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={() => onFiled({ [e.text]: nodeId(e.path) })}
+                        >
+                          Keep in {prettyPath(e.path)}
+                        </button>
+                        {other && (
+                          <button
+                            type="button"
+                            className="btn"
+                            onClick={() => onMove(e.path, e.text, other)}
+                          >
+                            Move to {prettyPath(other)}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn-quiet"
+                          onClick={() => onChange(e.path, e.text, null)}
+                        >
+                          {other ? 'Delete' : 'Delete (unclear)'}
+                        </button>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          )}
           <ul className="divide-y divide-line border-y border-line">
             {shown.map((leaf) => {
               const id = nodeId(leaf)
@@ -472,6 +572,23 @@ function Review({
               )
             })}
           </ul>
+          {!builtIn && !busy && added.length > 0 && (
+            <SecondLook
+              key={added.length}
+              project={project}
+              added={added}
+              filed={filed}
+              onFiled={onFiled}
+            />
+          )}
+          {writing && !busy && (
+            <MixUps
+              project={project}
+              builtIn={builtIn}
+              onSeparate={onSeparate}
+              onCopied={onFollowUp ?? undefined}
+            />
+          )}
           {creating && (
             <p className="text-quiet">
               This replaces the open project, “{current.name || 'Untitled project'}”. Undo brings it
@@ -496,5 +613,148 @@ function Review({
         </button>
       </div>
     </div>
+  )
+}
+
+/** The blind check for people using their own AI chat. */
+function SecondLook({
+  project,
+  added,
+  filed,
+  onFiled,
+}: {
+  project: Project
+  added: Example[]
+  filed: Filed
+  onFiled: (filed: Filed) => void
+}) {
+  const [reply, setReply] = useState('')
+  const texts = useMemo(() => added.map((e) => e.text).sort((a, b) => a.localeCompare(b)), [added])
+  const described = { ...project, brief: project.brief ?? emptyBrief() }
+  const found = readFiling(described, texts, reply)
+  const count = Object.keys(found).length
+  return (
+    <details>
+      <summary className="w-fit font-medium text-quiet">
+        Double-check the labels {Object.keys(filed).length > 0 && '(done)'}
+      </summary>
+      <div className="mt-3 space-y-3">
+        <p className="text-sm text-quiet">
+          Send this in a new chat. The AI files every message again without seeing its label, and
+          you review where it disagrees.
+        </p>
+        <CopyPrompt text={filingPrompt(described, texts)} name="Copy checking prompt" />
+        <textarea
+          aria-label="Reply to the checking prompt"
+          className="field font-mono text-sm"
+          rows={4}
+          placeholder="Paste the reply here"
+          value={reply}
+          onChange={(e) => setReply(e.target.value)}
+        />
+        <button
+          type="button"
+          className="btn"
+          disabled={!count}
+          onClick={() => {
+            onFiled(found)
+            setReply('')
+          }}
+        >
+          Compare {count} of {texts.length} messages
+        </button>
+      </div>
+    </details>
+  )
+}
+
+/** Tries the draft out on part of its own messages, to find labels that need work. */
+function MixUps({
+  project,
+  builtIn,
+  onSeparate,
+  onCopied,
+}: {
+  project: Project
+  builtIn: boolean
+  onSeparate: (pair: [Path, Path]) => void
+  onCopied?: () => void
+}) {
+  const [state, setState] = useState<{
+    project: Project
+    tested: number
+    right: number
+    pairs: ReturnType<typeof mixUps>
+  } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<Problem | null>(null)
+  const result = state?.project === project ? state : null
+  const described = { ...project, brief: project.brief ?? emptyBrief() }
+  const run = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      // Without the test set, the server holds out a fifth of the training messages.
+      const { report } = await api.evaluate({ ...project, test_set: [] }, 0)
+      const pairs = mixUps(report.items)
+      const wrong = pairs.reduce((n, p) => n + p.count, 0)
+      setState({ project, tested: report.n, right: report.n - wrong, pairs })
+    } catch (e) {
+      setError(toProblem(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  if (error) return <ProblemNote problem={error} onRetry={() => void run()} />
+  if (!result)
+    return (
+      <div className="space-y-2">
+        <button type="button" className="btn" disabled={busy} onClick={() => void run()}>
+          {busy ? 'Checking…' : 'Find labels that get mixed up'}
+        </button>
+        <p className="text-sm text-quiet">
+          Trains on most of the training messages and tries the rest. Uses no AI requests.
+        </p>
+      </div>
+    )
+  return (
+    <section className="space-y-2">
+      <h4 className="font-medium" role="status">
+        Best guess right for {result.right} of {result.tested} held-out messages
+      </h4>
+      {result.pairs.length === 0 ? (
+        <p className="text-quiet">No labels were mixed up.</p>
+      ) : (
+        <ul className="divide-y divide-line border-y border-line">
+          {result.pairs.slice(0, 5).map(({ pair, count }) => (
+            <li
+              key={pair.map(nodeId).join('\n')}
+              className="flex flex-wrap items-center justify-between gap-3 py-2"
+            >
+              <span>
+                {prettyPath(pair[0])} and {prettyPath(pair[1])}
+                <span className="ml-2 text-quiet tabular-nums">
+                  {count} {count === 1 ? 'mix-up' : 'mix-ups'}
+                </span>
+              </span>
+              {builtIn ? (
+                <button type="button" className="btn" onClick={() => onSeparate(pair)}>
+                  Write messages that tell them apart
+                </button>
+              ) : (
+                <CopyPrompt
+                  text={separatePrompt(described, pair, 10)}
+                  name="Copy prompt to tell them apart"
+                  onCopy={onCopied}
+                />
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-sm text-quiet">
+        If two labels keep getting mixed up, consider making them one.
+      </p>
+    </section>
   )
 }

@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import type { Brief, Project } from '../api/types'
+import type { Brief, EvalItem, Project } from '../api/types'
 import {
   AI_TAG,
   checkMore,
   checkNew,
   createPrompt,
+  doubts,
+  filingPrompt,
+  labelsPrompt,
+  mixUps,
+  readFiling,
+  readQuestions,
   readReply,
+  tidyLabels,
   unnest,
   testPrompt,
   trainingPrompt,
@@ -14,7 +21,14 @@ import { importExamples } from './importing'
 import { SimilarIndex } from './similar'
 import * as t from './tree'
 
-const brief: Brief = { about: 'Shoe shop help', audience: '', languages: '', notes: {} }
+const brief: Brief = {
+  about: 'Shoe shop help',
+  audience: '',
+  languages: '',
+  details: [],
+  samples: '',
+  notes: {},
+}
 const GOOD = `Sure! Here it is:
 \`\`\`
 name: shoe-bot
@@ -139,7 +153,7 @@ describe('prompts', () => {
   })
 
   it('carry the description and what belongs under each label', () => {
-    expect(createPrompt(brief, 7)).toMatch(/Shoe shop help[^]*Write 7 messages/)
+    expect(createPrompt(brief, 7)).toMatch(/Shoe shop help[^]*write 7 messages/)
     expect(testPrompt(made(), [['orders']], 5)).toContain('- chat/greeting: says hello')
   })
 })
@@ -180,4 +194,97 @@ it('lifts labels that are nested alone', () => {
   expect(lift('a')).toEqual(['a'])
   expect(lift('hours/other', 'other')).toEqual(['hours', 'other'])
   expect(lift('a/x', 'a/y', 'b/x', 'b/y')).toEqual(['a/x', 'a/y', 'b/x', 'b/y'])
+})
+
+describe('the second look', () => {
+  const p = made()
+  const added = p.examples
+
+  it('finds messages filed elsewhere or nowhere, and accepts shortened labels', () => {
+    const texts = added.map((e) => e.text)
+    const reply = `Here you go:
+1: chat/greeting
+2. [thanks]
+3: chat/thanks
+4: unclear
+5: orders
+99: orders`
+    const filed = readFiling(p, texts, reply)
+    expect(filed['good morning']).toBe('chat/thanks')
+    expect(doubts(added, filed).map((e) => e.text)).toEqual(['good morning', 'cheers mate'])
+    // Not answered, so not doubted.
+    expect(filed['please cancel it: now']).toBeUndefined()
+  })
+
+  it('never says which label a message was written for', () => {
+    const prompt = filingPrompt(p, ['hi there'])
+    expect(prompt).toContain('1. hi there')
+    expect(prompt).not.toMatch(/hi there.*greeting/)
+  })
+})
+
+it('reads shortened labels only when one label fits', () => {
+  const plan =
+    '[labels]\nshop/orders/status: x\nshop/orders/cancel: x\nshop/help: x\nold/help: x\nold/bye: x\n'
+  const d = checkNew(brief, 1, [`${plan}[orders/status]\nwhere is it\n[help]\nhelp me\n[end]`])
+  expect(d.added.map((e) => t.nodeId(e.path))).toEqual(['shop/orders/status'])
+  expect(d.notes.join()).toContain('“help” isn’t one of the final labels')
+})
+
+it('reads questions with or without decoration', () => {
+  expect(
+    readQuestions(
+      'Sure:\n**Q1:** Can it book?\n**A:** Yes: always\n- Q: Who pays?\nQ: Third\nA: ok',
+    ),
+  ).toEqual([
+    { question: 'Can it book?', answer: 'Yes: always' },
+    { question: 'Who pays?', answer: '' },
+    { question: 'Third', answer: 'ok' },
+  ])
+})
+
+it('keeps descriptions pointing at labels that were lifted', () => {
+  const { labels } = readReply(
+    '[labels]\nhelp/how: asks how | not: money (billing/dispute)\nchat/hi: hi\nchat/bye: bye\nbilling/dispute: wrong bill\n[end]',
+  )
+  expect(tidyLabels(labels)[0]).toEqual({ id: 'help', note: 'asks how | not: money (billing)' })
+})
+
+it('counts mix-ups in both directions as one pair', () => {
+  const item = (gold: string, best_guess: string) =>
+    ({ gold: gold.split('/'), best_guess: best_guess.split('/') }) as EvalItem
+  expect(mixUps([item('a', 'a'), item('c', 'a'), item('b/x', 'a'), item('a', 'b/x')])).toEqual([
+    { pair: [['a'], ['b', 'x']], count: 2 },
+    { pair: [['a'], ['c']], count: 1 },
+  ])
+})
+
+it('uses answers and real messages, but never shows real messages to the test writer', () => {
+  const p = made()
+  p.brief = {
+    ...p.brief!,
+    details: [
+      { question: 'Can it refund?', answer: 'No, staff do' },
+      { question: 'Skipped?', answer: ' ' },
+    ],
+    samples: 'shoe too tight\n\nsize 9 pls',
+  }
+  const leaves = t.leafPaths(p)
+  for (const prompt of [
+    labelsPrompt(p.brief),
+    createPrompt(p.brief, 5),
+    trainingPrompt(p, leaves, 5),
+  ]) {
+    expect(prompt).toContain('Can it refund? No, staff do')
+    expect(prompt).not.toContain('Skipped?')
+    expect(prompt).toContain('- shoe too tight\n- size 9 pls')
+  }
+  expect(testPrompt(p, leaves, 5)).toContain('No, staff do')
+  expect(testPrompt(p, leaves, 5)).not.toContain('too tight')
+  expect(t.parseProject(JSON.stringify(p)).brief).toEqual(p.brief)
+})
+
+it('opens projects saved before questions and real messages existed', () => {
+  const old = { ...made(), brief: { about: 'x', audience: '', languages: '', notes: {} } }
+  expect(t.parseProject(JSON.stringify(old)).brief).toMatchObject({ details: [], samples: '' })
 })
